@@ -289,8 +289,9 @@
             No keyboard and no microphone key to hunt for — you just talk,
             and the pen listens to your voice and writes. Pause whenever you
             need to think: the listening stays on until you tap the button
-            again to stop. Say “period,” “comma,” “new line,” or “scratch
-            that” while you talk and the pen will do it. And while you're
+            again to stop. Say “period,” “comma,” “new line” (or “go to
+            the next line”), or “scratch that” while you talk and the pen
+            will do it. And while you're
             talking, you can run the whole app by voice — say a command
             from the list below, all by itself, and the pen does it
             instead of writing it down.
@@ -613,8 +614,15 @@
 
     function applySpokenPunctuation(text) {
       return text
-        .replace(/\s*\bnew paragraph\b\s*/gi, "\n\n")
-        .replace(/\s*\bnew line\b\s*/gi, "\n")
+        .replace(/\s*\bgo to the next paragraph\b[.!?]?\s*/gi, "\n\n")
+        .replace(/\s*\bnew paragraph\b[.!?]?\s*/gi, "\n\n")
+        .replace(/\s*\bgo to the next line\b[.!?]?\s*/gi, "\n")
+        .replace(/\s*\bgo to a new line\b[.!?]?\s*/gi, "\n")
+        .replace(/\s*\bstart a new line\b[.!?]?\s*/gi, "\n")
+        .replace(/\s*\bbegin a new line\b[.!?]?\s*/gi, "\n")
+        .replace(/\s*\bnew line\b[.!?]?\s*/gi, "\n")
+        .replace(/\s*\bnewline\b[.!?]?\s*/gi, "\n")
+        .replace(/\s*\bline break\b[.!?]?\s*/gi, "\n")
         .replace(/^\s*\bperiod\b[.!?]?\s*/i, ".")
         .replace(/^\s*\bcomma\b,?\s*/i, ",")
         .replace(/^\s*\bquestion mark\b[.!?]?\s*/i, "?")
@@ -653,13 +661,22 @@
     }
 
     function appendSpoken(base, addition) {
+      // Line breaks the writer asked for ride at the front of the addition
+      // as newlines ("new line" said all by itself becomes just "\n", and
+      // "new line, this is…" starts with one). Stripping leading whitespace
+      // here used to swallow the break whole — keep the newlines, drop
+      // only the spaces around them.
+      var lead = addition.match(/^\s+/);
+      var breaks = lead ? (lead[0].match(/\n/g) || []).length : 0;
       var add = addition.replace(/^\s+/, "");
-      if (!add) return base;
-      if (!base) return add.charAt(0).toUpperCase() + add.slice(1);
-      var needsSpace = !/[\s\n]$/.test(base) && !/^[.,!?:;]/.test(add);
-      var startsSentence = /[.!?]["”']?\s*$/.test(base) || /\n\s*$/.test(base);
+      if (!base) return add ? add.charAt(0).toUpperCase() + add.slice(1) : base;
+      var out = base;
+      if (breaks > 0) out = out.replace(/[ \t]+$/, "") + new Array(breaks + 1).join("\n");
+      if (!add) return out;
+      var needsSpace = !/[\s\n]$/.test(out) && !/^[.,!?:;]/.test(add);
+      var startsSentence = /[.!?]["”']?\s*$/.test(out) || /\n\s*$/.test(out);
       var piece = startsSentence ? add.charAt(0).toUpperCase() + add.slice(1) : add;
-      return base + (needsSpace ? " " : "") + piece;
+      return out + (needsSpace ? " " : "") + piece;
     }
 
     function lastCompleteSentence(text) {
