@@ -1,0 +1,1855 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <!-- Empty inline icon: stops the browser fetching /favicon.ico, which
+         lives outside the artifact's routes and 404s. -->
+    <link rel="icon" href="data:," />
+    <title>Voice Pen Web</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #eef2f7;
+        --surface: #ffffff;
+        --text: #16222e;
+        --dim: #5b6b7a;
+        --border: #d4dde6;
+        --accent: #1e4d8c;
+        --on-accent: #ffffff;
+        --gold: #b98a2f;
+        --danger: #b02a30;
+        --radius: 12px;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0d141c;
+          --surface: #16222e;
+          --text: #eef2f7;
+          --dim: #93a5b5;
+          --border: #2b3c4e;
+          --accent: #7fb0ec;
+          --on-accent: #0d1b2e;
+          --gold: #d9ab4a;
+          --danger: #e06a70;
+        }
+      }
+      * { box-sizing: border-box; }
+      html { -webkit-text-size-adjust: 100%; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+        padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+      }
+      /* Phone tap targets: at least 32px tall. */
+      button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2rem; }
+      main { margin: 0 auto; width: 100%; max-width: 48rem; padding: 0 1rem 2.5rem; }
+      .hidden { display: none !important; }
+
+      /* The writing itself: a book serif, big and easy on the eyes. */
+      .writing { font-family: Georgia, "Iowan Old Style", "Times New Roman", serif; }
+      /* Cursive writing: a real handwriting face, kept big and open. */
+      .writing-cursive {
+        font-family: "Segoe Script", "Bradley Hand", "Brush Script MT",
+          "Lucida Handwriting", "Apple Chancery", "URW Chancery L", cursive;
+        letter-spacing: 0.01em;
+      }
+
+      /* View switch */
+      .tabs { display: flex; flex-wrap: wrap; gap: 0.5rem; padding-top: 1.25rem; }
+      .tab {
+        flex: 1 1 8rem; display: flex; align-items: center; justify-content: center; gap: 0.5rem;
+        border-radius: var(--radius); padding: 0.75rem; font-size: 1.05rem; font-weight: 600;
+        background: var(--surface); color: var(--text); border: 1px solid var(--border); cursor: pointer;
+      }
+      .tab.active { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+
+      /* Buttons */
+      .btn {
+        display: flex; align-items: center; justify-content: center; gap: 0.5rem;
+        border-radius: var(--radius); padding: 0.9rem 1rem; font-size: 1.125rem; font-weight: 600;
+        background: var(--surface); color: var(--text); border: 1px solid var(--border); cursor: pointer;
+        width: 100%;
+      }
+      .btn-accent { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+      .btn-danger { background: #b91c1c; color: #fff; border-color: #b91c1c; }
+      .btn:disabled { opacity: 0.5; cursor: default; }
+      .btn-small { padding: 0.7rem 1rem; font-size: 1rem; width: auto; }
+      .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-top: 1rem; }
+      @media (max-width: 380px) { .actions { grid-template-columns: 1fr; } }
+
+      /* Choice chips (pens, inks, pages, papers, folders) */
+      .choice-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+      .choice-label { width: 4.5rem; flex-shrink: 0; font-size: 1rem; font-weight: 600; }
+      .chip {
+        display: inline-flex; align-items: center; gap: 0.5rem; border-radius: 999px;
+        border: 1px solid var(--border); background: var(--surface); color: var(--text);
+        padding: 0.5rem 0.8rem; font-size: 1rem; font-weight: 500; cursor: pointer; min-height: 2.5rem;
+      }
+      .chip.active { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+      .swatch { display: inline-block; width: 1rem; height: 1rem; border-radius: 50%; border: 1px solid rgba(0,0,0,0.25); flex-shrink: 0; }
+      .swatch-square { border-radius: 3px; }
+      .choice-note { font-size: 1rem; color: var(--dim); }
+
+      /* Talk button */
+      .talk-wrap { display: flex; flex-direction: column; align-items: center; margin-top: 1.5rem; }
+      .talk-btn {
+        position: relative; width: 7rem; height: 7rem; border-radius: 50%; border: none; cursor: pointer;
+        background: var(--accent); color: var(--on-accent);
+        display: flex; align-items: center; justify-content: center;
+        box-shadow: 0 10px 24px rgba(10, 25, 45, 0.35); font-size: 1rem;
+      }
+      .talk-btn.listening { background: #b91c1c; color: #fff; }
+      .talk-pulse {
+        position: absolute; inset: 0; border-radius: 50%; border: 4px solid #b91c1c;
+        animation: talk-pulse 1.6s ease-out infinite; pointer-events: none;
+      }
+      @keyframes talk-pulse {
+        0% { transform: scale(1); opacity: 0.7; }
+        100% { transform: scale(1.35); opacity: 0; }
+      }
+      .talk-label { margin-top: 0.75rem; text-align: center; font-size: 1.125rem; font-weight: 600; }
+      .talk-hint { margin-top: 0.5rem; text-align: center; font-size: 1.125rem; font-weight: 500; max-width: 36rem; }
+      .talk-explain { margin-top: 0.25rem; max-width: 28rem; text-align: center; font-size: 1rem; color: var(--dim); }
+      .commands-box {
+        margin-top: 1rem; width: 100%; max-width: 36rem; text-align: left;
+        border: 1px solid var(--border); background: var(--surface);
+        border-radius: var(--radius); padding: 0.75rem 1rem;
+      }
+      .commands-box ul { margin: 0.5rem 0 0; padding: 0; list-style: none; display: grid; gap: 0.25rem 1rem; font-size: 1rem; }
+      @media (min-width: 560px) { .commands-box ul { grid-template-columns: 1fr 1fr; } }
+      .error-box {
+        margin-top: 0.75rem; width: 100%; max-width: 28rem; text-align: left;
+        border: 2px solid #b91c1c; background: var(--surface);
+        border-radius: var(--radius); padding: 0.75rem 1rem; font-size: 1rem; font-weight: 500;
+      }
+      .rec-dot { display: inline-block; width: 0.75rem; height: 0.75rem; border-radius: 50%; background: #dc2626; }
+
+      /* Title field */
+      .field-label { display: block; margin-top: 1.5rem; font-size: 1rem; font-weight: 600; }
+      .title-input {
+        margin-top: 0.5rem; width: 100%; border-radius: var(--radius);
+        border: 1px solid var(--border); background: var(--surface); color: var(--text);
+        padding: 0.75rem 1rem; font-size: 1.5rem;
+      }
+
+      /* The writing sheet */
+      .sheet {
+        position: relative; margin-top: 4rem; min-height: 18rem;
+        border-radius: var(--radius); border: 1px solid var(--border);
+        padding: 1.5rem; box-shadow: 0 1px 3px rgba(10, 25, 45, 0.12);
+      }
+      .sheet-read { margin-top: 1.5rem; }
+      .field-stack { display: grid; }
+      .field-stack > * { grid-area: 1 / 1; }
+      .ink-twin, .ink-field {
+        min-height: 448px; padding: 1.5rem; font-size: 1.5rem; line-height: 40px;
+        white-space: pre-wrap; overflow-wrap: break-word; margin: 0;
+      }
+      .ink-twin { border: 1px solid transparent; }
+      .ink-field {
+        width: 100%; resize: none; border: 1px solid var(--border); background: transparent;
+        color: transparent; caret-color: currentColor; font-family: inherit;
+      }
+      .ink-field::placeholder { opacity: 0; }
+      .ink-field::selection { background: rgba(127, 176, 236, 0.4); }
+      .placeholder-ink { opacity: 0.5; }
+      .under-page { margin-top: 0.75rem; display: flex; flex-wrap: wrap; gap: 0.75rem; }
+      .under-page .btn { width: auto; flex: 1 1 12rem; }
+
+      /* The pen rides on the writing point. */
+      .pen-glide { transition: left 0.35s ease, top 0.35s ease; position: absolute; pointer-events: none; }
+      @keyframes pen-write {
+        0% { transform: rotate(0deg) translate(0, 0); }
+        25% { transform: rotate(-2.4deg) translate(1px, -2px); }
+        55% { transform: rotate(1.6deg) translate(2px, 0); }
+        80% { transform: rotate(-1.2deg) translate(1px, -1px); }
+        100% { transform: rotate(0deg) translate(0, 0); }
+      }
+      .pen-writing { transform-origin: 8% 96%; animation: pen-write 0.55s ease-in-out infinite; }
+      @keyframes pen-hover {
+        0%, 100% { transform: translateY(0); }
+        50% { transform: translateY(-4px); }
+      }
+      .pen-resting { animation: pen-hover 3.2s ease-in-out infinite; }
+
+      /* Wet ink: fresh words land dark and glistening, then dry. */
+      @keyframes wet-dry {
+        0% { opacity: 0.8; text-shadow: 0 0 2px currentColor, 0 1px 3px rgba(0,0,0,0.3); filter: brightness(0.78) saturate(1.3); }
+        55% { opacity: 0.93; text-shadow: 0 0 1px currentColor, 0 1px 2px rgba(0,0,0,0.15); filter: brightness(0.92) saturate(1.12); }
+        100% { opacity: 1; text-shadow: none; filter: none; }
+      }
+      .wet-ink { animation: wet-dry 3.2s ease-out forwards; }
+
+      /* Page turns in the reading view. */
+      @keyframes page-turn-next {
+        from { opacity: 0; transform: perspective(900px) rotateY(-16deg) translateX(26px); transform-origin: left center; }
+        to { opacity: 1; transform: none; }
+      }
+      @keyframes page-turn-back {
+        from { opacity: 0; transform: perspective(900px) rotateY(16deg) translateX(-26px); transform-origin: right center; }
+        to { opacity: 1; transform: none; }
+      }
+      .page-turn-next { animation: page-turn-next 0.38s ease; }
+      .page-turn-back { animation: page-turn-back 0.38s ease; }
+
+      @media (prefers-reduced-motion: reduce) {
+        .pen-writing, .pen-resting, .talk-pulse { animation: none; }
+        .pen-glide { transition: none; }
+        .wet-ink, .page-turn-next, .page-turn-back { animation: none; }
+      }
+
+      .notice {
+        margin-top: 1.5rem; border-radius: var(--radius); background: var(--accent);
+        color: var(--on-accent); padding: 1rem 1.25rem; font-size: 1.5rem; font-weight: 700;
+      }
+      .cheer {
+        margin-top: 0.75rem; border-radius: var(--radius); background: var(--gold);
+        color: #fff; padding: 0.75rem 1rem; font-size: 1.125rem; font-weight: 700;
+      }
+      .card {
+        border: 1px solid var(--border); background: var(--surface);
+        border-radius: var(--radius); padding: 1rem;
+      }
+      .card-gold { border-color: var(--gold); }
+      .list { margin: 1rem 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 0.75rem; }
+      .card-actions { margin-top: 0.75rem; display: flex; flex-wrap: wrap; gap: 0.75rem; }
+      .card-actions .btn { flex: 1 1 10rem; width: auto; }
+      .clamp2 {
+        display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+      }
+      .status-line { margin-top: 1rem; font-size: 1rem; }
+      .footer-line { margin-top: 2.5rem; text-align: center; font-size: 0.875rem; color: var(--dim); }
+      .banner {
+        margin-top: 1.25rem; display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem;
+        border: 1px solid var(--border); background: var(--surface);
+        border-radius: var(--radius); padding: 0.75rem 1rem; font-size: 1.125rem; font-weight: 600;
+      }
+      .banner .btn { width: auto; margin-left: auto; }
+      audio.player { margin-top: 0.5rem; width: 100%; }
+      .contents-dots { min-width: 1.5rem; flex: 1; border-bottom: 2px dotted var(--dim); }
+      .contents-row {
+        display: flex; width: 100%; align-items: baseline; gap: 0.5rem;
+        padding: 0.5rem 0; background: none; border: none; cursor: pointer; text-align: left; color: var(--text);
+      }
+
+      /* Printing: only the writing itself goes on the paper. */
+      .print-only { display: none; }
+      @media print {
+        body { background: #ffffff !important; }
+        .no-print { display: none !important; }
+        .print-only { display: block; }
+        .print-title-page { text-align: center; page-break-after: always; padding-top: 220pt; }
+        .sheet { border: none !important; box-shadow: none !important; margin-top: 0 !important; min-height: 0 !important; overflow: visible !important; }
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Print-only title page: the first sheet out of the printer. -->
+    <div class="print-only print-title-page" aria-hidden="true">
+      <p class="writing" id="print-book-title" style="font-size:24pt;"></p>
+      <p class="writing" id="print-piece-title" style="font-size:36pt; margin-top:12pt;">Untitled piece</p>
+      <p class="writing" style="font-size:20pt; font-style:italic; margin-top:16pt;">by Pastor Brian Howell</p>
+    </div>
+
+    <main>
+      <!-- Write / Pieces / My Book / Golden Lines switch -->
+      <div class="tabs no-print" role="tablist" aria-label="Voice Pen views">
+        <button type="button" class="tab" id="tab-write" role="tab">✎ Write</button>
+        <button type="button" class="tab" id="tab-pieces" role="tab">Pieces (0)</button>
+        <button type="button" class="tab" id="tab-book" role="tab">My Book</button>
+        <button type="button" class="tab" id="tab-golden" role="tab">Golden Lines (0)</button>
+      </div>
+
+      <!-- ============ WRITE VIEW ============ -->
+      <section id="view-write">
+        <div class="banner no-print hidden" id="chapter-banner">
+          <span id="chapter-banner-text"></span>
+          <button type="button" class="btn btn-small" id="back-to-book">Back to the Book</button>
+        </div>
+
+        <div class="no-print">
+          <label class="field-label" for="piece-title" id="title-label">Title of this piece</label>
+          <input class="title-input writing" id="piece-title" type="text" placeholder="Give it a name, if you like" autocomplete="off" />
+        </div>
+
+        <!-- The Talk button: the app's own ears. -->
+        <div class="talk-wrap no-print">
+          <button type="button" class="talk-btn" id="talk-btn" aria-label="Talk — just talk and the pen writes your words" aria-pressed="false">
+            <svg id="talk-icon-mic" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+            <svg id="talk-icon-stop" class="hidden" width="44" height="44" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/></svg>
+            <span class="talk-pulse hidden" id="talk-pulse" aria-hidden="true"></span>
+          </button>
+          <p class="talk-label" id="talk-label" aria-hidden="true">Talk</p>
+          <p class="talk-hint" id="talk-hint" role="status">Tap Talk and just talk — the pen listens to your voice itself and writes your words on the page.</p>
+          <p class="talk-explain">
+            No keyboard and no microphone key to hunt for — you just talk,
+            and the pen listens to your voice and writes. Pause whenever you
+            need to think: the listening stays on until you tap the button
+            again to stop. Say “period,” “comma,” “new line,” or “scratch
+            that” while you talk and the pen will do it. And while you're
+            talking, you can run the whole app by voice — say a command
+            from the list below, all by itself, and the pen does it
+            instead of writing it down.
+          </p>
+          <div class="commands-box">
+            <p style="font-size:1.125rem; font-weight:600; margin:0;">Run it by voice — say a command all by itself</p>
+            <ul>
+              <li>“Save this” — saves your piece</li>
+              <li>“Save that line” — keeps your last sentence in Golden Lines</li>
+              <li>“New piece” — a fresh page</li>
+              <li>“Read it back” — hears your page read aloud</li>
+              <li>“Stop reading” — stops the reading</li>
+              <li>“Put it in Sermons” — or Letters, Stories, Notes</li>
+              <li>“No folder” — takes it back out of its folder</li>
+              <li>“Make it cursive” / “Make it print”</li>
+              <li>“Make my Word document”</li>
+              <li>“Stop” — stops the listening</li>
+            </ul>
+            <p style="margin:0.5rem 0 0; font-size:1rem; color:var(--dim);">
+              A command only works when it's the whole thing you said.
+              Say the same words inside a sentence — “I want to save
+              this sermon for Sunday” — and they are written on the
+              page as words, just like anything else you say.
+            </p>
+          </div>
+          <div class="error-box hidden" id="speech-error-box">
+            <p style="margin:0;" id="speech-error-text"></p>
+            <button type="button" class="btn btn-accent" id="try-talk-again" style="margin-top:0.75rem;">Try Talking Again</button>
+          </div>
+          <button type="button" class="btn btn-small" id="check-mic" style="margin-top:0.75rem;">Check the Microphone</button>
+          <p class="hidden" id="recording-status" role="status" style="margin-top:0.5rem; font-size:1rem; font-weight:500;">
+            <span class="rec-dot" aria-hidden="true"></span> Recording your voice — it saves with this page.
+          </p>
+          <p class="hidden" id="voice-ready-status" role="status" style="margin-top:0.5rem; font-size:1rem; font-weight:500;">
+            Your voice is recorded. Tap Save and it will be kept with this page.
+          </p>
+          <button type="button" class="btn btn-small" id="type-instead" style="margin-top:1rem;">Type your words instead</button>
+        </div>
+
+        <!-- Pen, ink, page, and paper choices -->
+        <div class="no-print" style="margin-top:1.5rem; display:flex; flex-direction:column; gap:0.75rem;">
+          <div class="choice-row"><span class="choice-label">Pen</span><span id="pen-choices" style="display:contents;"></span></div>
+          <div class="choice-row"><span class="choice-label">Ink</span><span id="ink-choices" style="display:contents;"></span></div>
+          <div class="choice-row"><span class="choice-label">Page</span><span id="page-choices" style="display:contents;"></span></div>
+          <div class="choice-row"><span class="choice-label">Paper</span><span id="paper-choices" style="display:contents;"></span></div>
+          <div class="choice-row"><span class="choice-label">Writing</span><span id="script-choices" style="display:contents;"></span></div>
+          <div class="choice-row">
+            <span class="choice-label">Word Fix</span>
+            <button type="button" class="chip" id="fix-pin-chip" aria-pressed="true">Fix pin to pen — On</button>
+            <span class="choice-note">Talking hears “pen” as “pin” — this puts “pen” on the page. Turn it off if you ever mean a real pin.</span>
+          </div>
+          <div class="choice-row" id="folder-row">
+            <span class="choice-label">Folder</span>
+            <span id="folder-choices" style="display:contents;"></span>
+            <span class="choice-note">Pick a folder and this piece is kept in it when you tap Save — and the whole page changes to that folder's paper: Sermons write on parchment, Stories on the cream page, Letters on the white page, and Notes on the yellow legal pad. You can still swap the paper by hand afterward. Tap No Folder to take the piece back out of its folder — the page goes back to the paper you picked by hand.</span>
+          </div>
+        </div>
+
+        <div class="no-print" style="margin-top:1.5rem;">
+          <p style="font-size:1rem; font-weight:600; margin:0;">Talk or type — the pen writes it all on the page</p>
+          <p style="margin:0.25rem 0 0; max-width:32rem; font-size:1rem; color:var(--dim);">
+            Tap Talk up above and just talk — no keyboard needed. The pen
+            listens to your voice itself and writes your words as you say
+            them. Pause whenever you need to think; the listening stays on
+            until you tap the button again to stop, and every word already
+            on the page stays right where it is. Say “scratch that” — or
+            tap the Scratch That button under the page — and your last
+            sentence comes off the page. You can type on the page, too.
+            And a command said all by itself — “save this,” “new piece,”
+            “read it back” — does its job instead of landing on the page.
+          </p>
+        </div>
+
+        <p class="notice hidden" id="command-notice" role="status"></p>
+
+        <!-- The page, with the pen on it -->
+        <div class="sheet" id="sheet">
+          <p class="writing print-only" id="print-sheet-title" style="font-size:1.875rem; font-weight:600;"></p>
+          <div class="no-print" style="position:relative;">
+            <div class="field-stack">
+              <div class="ink-twin writing" id="ink-twin" aria-hidden="true"></div>
+              <textarea class="ink-field writing" id="body-editor" aria-label="Your words" placeholder="Tap Talk above and just talk — your words will land here. You can type here, too…"></textarea>
+            </div>
+            <div class="under-page">
+              <button type="button" class="btn" id="scratch-btn">Scratch That — take back the last sentence</button>
+              <button type="button" class="btn" id="save-line-btn">✦ Save That Line — keep the last sentence in Golden Lines</button>
+              <button type="button" class="btn btn-accent" id="close-keyboard-btn">✓ Done — Close the Keyboard</button>
+            </div>
+          </div>
+          <div class="pen-glide" id="pen-glide" style="left:28px; top:60px; transform:translate(-8%,-96%);">
+            <div class="pen-resting" id="pen-anim"></div>
+          </div>
+          <p class="writing print-only" id="print-sheet-body" style="font-size:1.5rem; line-height:40px; white-space:pre-wrap;"></p>
+        </div>
+
+        <!-- Saved voice playback -->
+        <div class="hidden no-print" id="audio-block" style="margin-top:1rem;">
+          <p style="font-size:1rem; font-weight:600; margin:0;">Hear yourself saying these words</p>
+          <audio controls class="player" id="audio-player" aria-label="Play the recording of your voice for this page"></audio>
+        </div>
+
+        <div class="no-print">
+          <p style="margin-top:0.5rem; font-size:1rem; color:var(--dim);" id="word-count">0 words</p>
+          <p class="cheer hidden" id="cheer" role="status"></p>
+          <div class="actions">
+            <button type="button" class="btn btn-accent" id="save-btn">✓ Save</button>
+            <button type="button" class="btn" id="record-btn">● Record Your Voice</button>
+            <button type="button" class="btn" id="read-btn">🔊 Read to Me</button>
+            <button type="button" class="btn" id="title-page-btn">Title Page</button>
+            <button type="button" class="btn" id="send-btn">Send to Somebody</button>
+            <button type="button" class="btn" id="doc-btn">Word Document</button>
+            <button type="button" class="btn" id="copy-btn">Copy Words</button>
+            <button type="button" class="btn" id="fix-words-btn">✎ Fix the Words</button>
+            <button type="button" class="btn" id="new-piece-btn">+ New Piece</button>
+          </div>
+          <p class="status-line hidden" id="status" role="status"></p>
+        </div>
+      </section>
+
+      <!-- ============ TITLE PAGE VIEW ============ -->
+      <section id="view-titlepage" class="hidden">
+        <div id="titlepage-sheet" style="margin-top:1.5rem; display:flex; min-height:60vh; flex-direction:column; align-items:center; justify-content:center; border-radius:var(--radius); border:1px solid var(--border); padding:4rem 1.5rem; text-align:center; box-shadow:0 1px 3px rgba(10,25,45,0.12);">
+          <p class="writing hidden" id="titlepage-book" style="font-size:1.5rem; margin:0;"></p>
+          <h2 class="writing" id="titlepage-title" style="font-size:3rem; line-height:1.15; font-weight:600; margin:1rem 0 0;">Untitled piece</h2>
+          <div id="titlepage-rule" style="margin-top:2rem; height:2px; width:10rem; opacity:0.5;" aria-hidden="true"></div>
+          <p class="writing" style="margin-top:2rem; font-size:1.5rem; font-style:italic;">by Pastor Brian Howell</p>
+        </div>
+        <button type="button" class="btn btn-accent no-print" id="titlepage-back" style="margin-top:1rem;">✎ Back to Writing</button>
+      </section>
+
+      <!-- ============ PIECES VIEW ============ -->
+      <section id="view-pieces" class="hidden no-print" style="margin-top:1.5rem;" aria-label="My saved pieces">
+        <button type="button" class="btn btn-accent" id="pieces-new">+ Start a New Piece</button>
+        <div class="choice-row" style="margin-top:1rem;" role="group" aria-label="Browse pieces by folder">
+          <span style="font-size:1rem; font-weight:600;">Folder</span>
+          <span id="filter-choices" style="display:contents;"></span>
+        </div>
+        <p class="hidden" id="pieces-loading" style="margin-top:1.5rem; font-size:1.125rem;">Getting your pieces…</p>
+        <p class="hidden" id="pieces-empty" style="margin-top:1.5rem; font-size:1.125rem; color:var(--dim);">
+          Nothing saved yet. Tap Talk on the Write page, say your words out
+          loud, and tap Save — your piece will be kept here.
+        </p>
+        <p class="hidden" id="pieces-filter-empty" style="margin-top:1.5rem; font-size:1.125rem; color:var(--dim);"></p>
+        <ul class="list" id="pieces-list"></ul>
+        <p class="status-line hidden" id="pieces-status" role="status"></p>
+      </section>
+
+      <!-- ============ READ VIEW ============ -->
+      <section id="view-read" class="hidden no-print" style="margin-top:1.5rem;" aria-label="Reading">
+        <button type="button" class="btn btn-small" id="read-back" style="width:auto;">← Back to My Pieces</button>
+        <h2 class="writing" id="read-title" style="margin-top:1.5rem; text-align:center; font-size:2.25rem; line-height:1.2; font-weight:600;"></h2>
+        <div class="sheet sheet-read" id="read-sheet">
+          <div id="read-page-anim">
+            <p class="writing" id="read-page-text" style="font-size:1.5rem; line-height:40px; white-space:pre-wrap; margin:0;"></p>
+          </div>
+        </div>
+        <p style="margin-top:1rem; text-align:center; font-size:1.5rem; font-weight:700;" id="read-page-count" role="status"></p>
+        <div style="margin-top:1rem; display:flex; gap:0.75rem;">
+          <button type="button" class="btn" id="read-prev">← Back</button>
+          <button type="button" class="btn btn-accent" id="read-next">Next Page →</button>
+        </div>
+        <button type="button" class="btn" id="read-open-write" style="margin-top:0.75rem;">✎ Open to Write — work on this piece</button>
+      </section>
+
+      <!-- ============ GOLDEN LINES VIEW ============ -->
+      <section id="view-golden" class="hidden no-print" style="margin-top:1.5rem;" aria-label="Golden Lines treasury">
+        <h2 style="font-size:1.5rem; font-weight:700; margin:0;">✦ Golden Lines</h2>
+        <p style="margin-top:0.5rem; font-size:1.125rem; color:var(--dim);">
+          Your best lines, kept in one place. While you're writing, say
+          “save that line” all by itself — or tap Save That Line under the
+          page — and your last sentence is copied here. It stays on your
+          page, too.
+        </p>
+        <p class="hidden" id="golden-empty" style="margin-top:1.5rem; font-size:1.125rem; color:var(--dim);">
+          No golden lines yet. Write something strong, say “save that
+          line,” and it will be kept here.
+        </p>
+        <ul class="list" id="golden-list"></ul>
+        <p class="status-line hidden" id="golden-status" role="status"></p>
+      </section>
+
+      <!-- ============ BOOK VIEW ============ -->
+      <section id="view-book" class="hidden no-print" style="margin-top:1.5rem;" aria-label="My book">
+        <div id="book-list-part">
+          <div class="card">
+            <label for="new-book-title" style="display:block; font-size:1.125rem; font-weight:600;">Start a new book</label>
+            <input class="title-input writing" id="new-book-title" type="text" placeholder="The name of your book" autocomplete="off" />
+            <button type="button" class="btn btn-accent" id="start-book-btn" style="margin-top:0.75rem;">Start the Book</button>
+          </div>
+          <p class="hidden" id="books-empty" style="margin-top:1.5rem; font-size:1.125rem; color:var(--dim);">
+            No book yet. Name your book above and start it — then write it one
+            chapter at a time, and come back whenever you're ready for the next one.
+          </p>
+          <ul class="list" id="books-list"></ul>
+        </div>
+        <div id="book-open-part" class="hidden">
+          <button type="button" id="all-books-btn" style="background:none; border:none; padding:0.5rem 0; font-size:1.125rem; font-weight:600; color:var(--accent); text-decoration:underline; cursor:pointer;">← All my books</button>
+          <h2 class="writing" id="open-book-title" style="margin-top:0.5rem; font-size:1.875rem; font-weight:600;"></h2>
+          <p class="writing" style="margin-top:0.25rem; font-size:1.25rem; font-style:italic; color:var(--dim);">by Pastor Brian Howell</p>
+          <button type="button" class="btn btn-accent" id="next-chapter-btn" style="margin-top:1rem;">+ Write Chapter One</button>
+          <p class="hidden" id="chapters-empty" style="margin-top:1.5rem; font-size:1.125rem; color:var(--dim);">
+            No chapters yet. Tap the button above, then tap Talk and just
+            say your words out loud — the pen will write Chapter One for you.
+          </p>
+          <section class="card hidden" id="contents-card" style="margin-top:1.5rem; padding:1.25rem;" aria-label="Contents">
+            <h3 class="writing" style="text-align:center; font-size:1.875rem; font-weight:600; margin:0;">Contents</h3>
+            <div style="margin:0.75rem auto 0; height:2px; width:8rem; background:var(--gold);" aria-hidden="true"></div>
+            <ol id="contents-list" style="margin:1rem 0 0; padding:0; list-style:none; display:flex; flex-direction:column;"></ol>
+            <p style="margin-top:0.75rem; text-align:center; font-size:1rem; color:var(--dim);">
+              This page makes itself — every chapter you add takes its
+              place here, in order.
+            </p>
+          </section>
+          <ul class="list" id="chapters-list"></ul>
+        </div>
+        <p class="status-line hidden" id="book-status" role="status"></p>
+      </section>
+
+      <p class="footer-line no-print">© 2026 Brian Howell</p>
+    </main>
+    <script>
+    "use strict";
+    // =====================================================================
+    // Voice Pen — the standalone web copy. Everything a writer saves is
+    // kept on this device, in this browser's own storage (IndexedDB for
+    // pieces, books, chapters, Golden Lines, and voice recordings;
+    // localStorage for the pen/ink/page choices). There is no server and
+    // no account: this page is the whole app.
+    // =====================================================================
+
+    var $ = function (id) { return document.getElementById(id); };
+
+    // --- Choices: pens, inks, page colors, papers, folders ----------------
+
+    var PENS = [
+      { id: "fountain", kind: "fountain", name: "Fountain Pen", barrel: "#1e4d8c", barrelHi: "#7db1f2", barrelDark: "#081f3d", band: "#b98a2f", nib: "#c9973f", nibLine: "#7a5a17" },
+      { id: "gold", kind: "fountain", name: "Gold Pen", barrel: "#c9973f", barrelHi: "#ffedb0", barrelDark: "#6e4f13", band: "#8a6420", nib: "#e7c46a", nibLine: "#7a5a17" },
+      { id: "red", kind: "fountain", name: "Red Pen", barrel: "#b02a30", barrelHi: "#f0838a", barrelDark: "#4d0c10", band: "#7c1d22", nib: "#c9973f", nibLine: "#7a5a17" },
+      { id: "silver", kind: "fountain", name: "Silver Pen", barrel: "#aeb6c2", barrelHi: "#ffffff", barrelDark: "#59616e", band: "#8b95a3", nib: "#dfe4ea", nibLine: "#4c545f" },
+      { id: "pencil", kind: "pencil", name: "Pencil", barrel: "#e8a91c", barrelHi: "#ffd968", barrelDark: "#9a6a08", band: "#c0c6cd", nib: "#e8c898", nibLine: "#3a3a3a" },
+      { id: "quill", kind: "quill", name: "Feather Quill", barrel: "#f4efe4", barrelHi: "#ffffff", barrelDark: "#b8ab90", band: "#d8cdb2", nib: "#efe8d8", nibLine: "#8a7c5f" },
+      { id: "marker", kind: "marker", name: "Marker Pen", barrel: "#2e7d46", barrelHi: "#7cc793", barrelDark: "#123d21", band: "#1d5c33", nib: "#256b3c", nibLine: "#0f3520" }
+    ];
+
+    var FOLDERS = ["Sermons", "Letters", "Stories", "Notes"];
+    function asFolder(value) {
+      return FOLDERS.indexOf(value) >= 0 ? value : "";
+    }
+    var FOLDER_PAPER_LABEL = {
+      Sermons: "parchment page",
+      Letters: "white page",
+      Stories: "cream page",
+      Notes: "yellow legal pad page"
+    };
+    var FOLDER_BY_WORD = {
+      sermon: "Sermons", sermons: "Sermons",
+      letter: "Letters", letters: "Letters",
+      story: "Stories", stories: "Stories",
+      note: "Notes", notes: "Notes"
+    };
+
+    var INKS = [
+      { name: "Ink Blue", color: "#1e4d8c" },
+      { name: "Black", color: "#1a1a1a" },
+      { name: "Red", color: "#b02a30" },
+      { name: "Green", color: "#1e7a3c" },
+      { name: "Purple", color: "#5b2a86" },
+      { name: "Brown", color: "#6b4226" },
+      { name: "White", color: "#f5f7fa" }
+    ];
+
+    var PAGE_COLORS = [
+      { name: "White", bg: "#ffffff" },
+      { name: "Cream", bg: "#fdf6e0" },
+      { name: "Light Yellow", bg: "#fff6bf" },
+      { name: "Light Blue", bg: "#dcecfb" },
+      { name: "Light Green", bg: "#dcf2dc" },
+      { name: "Pink", bg: "#fde0e6" },
+      { name: "Lavender", bg: "#e7e1fb" },
+      { name: "Sky", bg: "#d5f0fd" },
+      { name: "Peach", bg: "#ffe7d1" },
+      { name: "Night", bg: "#1d2836" }
+    ];
+
+    var PAPERS = [
+      { id: "plain", name: "Plain Paper" },
+      { id: "ruled", name: "Notebook Lines" },
+      { id: "legal", name: "Yellow Legal Pad", swatch: "linear-gradient(to bottom, #926010 0 3px, #fdf0a6 3px), repeating-linear-gradient(to bottom, #fdf0a6 0 5px, #9db8dd 5px 6px)" },
+      { id: "parchment", name: "Old-Time Parchment", swatch: "radial-gradient(ellipse at center, #f4e7bd 55%, #c9a45c 100%)" },
+      { id: "index", name: "Index Cards", swatch: "linear-gradient(to bottom, #fffef8 0 4px, #ce3e3e 4px 5px, #fffef8 5px), repeating-linear-gradient(to bottom, #fffef8 0 5px, #a9c2e4 5px 6px)" }
+    ];
+
+    function stored(key, fallback) {
+      try {
+        var v = window.localStorage.getItem(key);
+        return v === null || v === undefined ? fallback : v;
+      } catch (e) { return fallback; }
+    }
+    function store(key, value) {
+      try { window.localStorage.setItem(key, value); } catch (e) { /* choice just won't stick */ }
+    }
+
+    // --- Text helpers ------------------------------------------------------
+
+    function applyScratchThat(value) {
+      var match = value.match(/^([\s\S]*?)\bscratch that\b[.!?]?\s*$/i);
+      if (!match) return value;
+      return removeLastSentence(match[1] || "");
+    }
+    function removeLastSentence(text) {
+      var t = text.replace(/\s+$/, "");
+      if (!t) return "";
+      var i = t.length - 1;
+      while (i >= 0 && ".!?".indexOf(t.charAt(i)) >= 0) i--;
+      var j = i;
+      while (j >= 0 && ".!?\n".indexOf(t.charAt(j)) < 0) j--;
+      if (j < 0) return "";
+      return t.slice(0, j + 1).replace(/[ \t]+$/, "");
+    }
+
+    function applySpokenPunctuation(text) {
+      return text
+        .replace(/\s*\bnew paragraph\b\s*/gi, "\n\n")
+        .replace(/\s*\bnew line\b\s*/gi, "\n")
+        .replace(/^\s*\bperiod\b[.!?]?\s*/i, ".")
+        .replace(/^\s*\bcomma\b,?\s*/i, ",")
+        .replace(/^\s*\bquestion mark\b[.!?]?\s*/i, "?")
+        .replace(/^\s*\bexclamation point\b[.!?]?\s*/i, "!")
+        .replace(/\s+\bperiod\b[.!?]?/gi, ".")
+        .replace(/\s+\bcomma\b,?/gi, ",")
+        .replace(/\s+\bquestion mark\b[.!?]?/gi, "?")
+        .replace(/\s+\bexclamation point\b[.!?]?/gi, "!")
+        .replace(/\s+\bexclamation mark\b[.!?]?/gi, "!")
+        .replace(/\s+\bcolon\b:?/gi, ":")
+        .replace(/\s+\bsemicolon\b;?/gi, ";")
+        .replace(/[ \t]{2,}/g, " ");
+    }
+
+    // "Pen" and "pin" sound nearly the same, and the listener hears
+    // "pen" as "pin" — in Voice Pen he is almost always saying pen.
+    function fixPinToPen(text) {
+      return text
+        .replace(/\bPins\b/g, "Pens")
+        .replace(/\bpins\b/g, "pens")
+        .replace(/\bPin\b/g, "Pen")
+        .replace(/\bpin\b/g, "pen");
+    }
+
+    // Voice commands match the WHOLE finished phrase only.
+    function normalizeVoiceCommand(text) {
+      var normalized = text
+        .toLowerCase()
+        .replace(/[’‘]/g, "'")
+        .replace(/[^a-z0-9]+/g, " ")
+        .trim()
+        .replace(/\s+/g, " ");
+      if (normalized.indexOf("please ") === 0) normalized = normalized.slice(7);
+      if (normalized.slice(-7) === " please") normalized = normalized.slice(0, normalized.length - 7);
+      return normalized.trim();
+    }
+
+    function appendSpoken(base, addition) {
+      var add = addition.replace(/^\s+/, "");
+      if (!add) return base;
+      if (!base) return add.charAt(0).toUpperCase() + add.slice(1);
+      var needsSpace = !/[\s\n]$/.test(base) && !/^[.,!?:;]/.test(add);
+      var startsSentence = /[.!?]["”']?\s*$/.test(base) || /\n\s*$/.test(base);
+      var piece = startsSentence ? add.charAt(0).toUpperCase() + add.slice(1) : add;
+      return base + (needsSpace ? " " : "") + piece;
+    }
+
+    function lastCompleteSentence(text) {
+      var t = text.replace(/\s+$/, "");
+      if (!t) return "";
+      var parts = t.match(/[^.!?\n]+(?:[.!?]+["”']?|$)/g) || [];
+      for (var i = parts.length - 1; i >= 0; i--) {
+        var s = (parts[i] || "").trim();
+        if (s) return s;
+      }
+      return t.trim();
+    }
+
+    function paginateText(text, wordsPerPage) {
+      wordsPerPage = wordsPerPage || 90;
+      var paragraphs = text.split(/\n+/).map(function (p) { return p.trim(); }).filter(Boolean);
+      if (paragraphs.length === 0) return [""];
+      var pages = [];
+      var current = [];
+      var count = 0;
+      function push() {
+        if (current.length > 0) { pages.push(current.join("\n\n")); current = []; count = 0; }
+      }
+      paragraphs.forEach(function (para) {
+        var words = para.split(/\s+/).filter(Boolean);
+        if (words.length > wordsPerPage) {
+          push();
+          for (var i = 0; i < words.length; i += wordsPerPage) {
+            pages.push(words.slice(i, i + wordsPerPage).join(" "));
+          }
+          return;
+        }
+        if (count + words.length > wordsPerPage && current.length > 0) push();
+        current.push(para);
+        count += words.length;
+      });
+      push();
+      return pages.length > 0 ? pages : [""];
+    }
+
+    function escapeHtml(text) {
+      return text
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+    function escapeText(text) {
+      return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+
+    function wordCount(text) {
+      var trimmed = text.trim();
+      return trimmed ? trimmed.split(/\s+/).length : 0;
+    }
+    var MILESTONES = [100, 250, 500, 750, 1000, 1500, 2000, 2500, 3000, 4000, 5000];
+    function milestoneFor(count) {
+      var m = 0;
+      for (var i = 0; i < MILESTONES.length; i++) if (count >= MILESTONES[i]) m = MILESTONES[i];
+      if (count > 5000) m = Math.floor(count / 1000) * 1000;
+      return m;
+    }
+    function formatDate(ms) {
+      return new Date(ms).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
+    }
+
+    // --- The pens ------------------------------------------------------------
+    // Each pen is drawn standing straight up in its own little coordinate
+    // world (nib tip at 0,0, body rising to -148), then tilted 32 degrees
+    // so the tip lands at the bottom-left of the graphic (about 8% across,
+    // 96% down) and the wrapper can set that tip exactly on the writing
+    // point at the end of the words.
+
+    function fountainPenSvg(pen, width, height) {
+      var g = "vp-" + pen.id;
+      return '' +
+      '<svg viewBox="0 0 120 165" width="' + width + '" height="' + height + '" style="filter:drop-shadow(4px 7px 6px rgba(10,25,45,0.45));display:block" aria-hidden="true">' +
+      '<defs>' +
+        '<linearGradient id="' + g + '-barrel" gradientUnits="userSpaceOnUse" x1="-9" y1="0" x2="9" y2="0">' +
+          '<stop offset="0" stop-color="' + pen.barrelDark + '"/><stop offset="0.24" stop-color="' + pen.barrel + '"/><stop offset="0.42" stop-color="' + pen.barrelHi + '"/><stop offset="0.58" stop-color="' + pen.barrel + '"/><stop offset="0.85" stop-color="' + pen.barrelDark + '"/><stop offset="1" stop-color="' + pen.barrelDark + '"/>' +
+        '</linearGradient>' +
+        '<linearGradient id="' + g + '-grip" gradientUnits="userSpaceOnUse" x1="-7" y1="0" x2="7" y2="0">' +
+          '<stop offset="0" stop-color="#04060a"/><stop offset="0.3" stop-color="#2c333c"/><stop offset="0.46" stop-color="#626d78"/><stop offset="0.62" stop-color="#161a20"/><stop offset="1" stop-color="#04060a"/>' +
+        '</linearGradient>' +
+        '<linearGradient id="' + g + '-gold" gradientUnits="userSpaceOnUse" x1="-9" y1="0" x2="13" y2="0">' +
+          '<stop offset="0" stop-color="#6e4f13"/><stop offset="0.3" stop-color="#caa14e"/><stop offset="0.48" stop-color="#f7e08e"/><stop offset="0.66" stop-color="#d9ab4a"/><stop offset="1" stop-color="#7a5a17"/>' +
+        '</linearGradient>' +
+        '<linearGradient id="' + g + '-nib" gradientUnits="userSpaceOnUse" x1="-7" y1="0" x2="7" y2="0">' +
+          '<stop offset="0" stop-color="#7c5a16"/><stop offset="0.2" stop-color="#caa14e"/><stop offset="0.4" stop-color="#f6dc8f"/><stop offset="0.55" stop-color="' + pen.nib + '"/><stop offset="0.78" stop-color="#b98d35"/><stop offset="1" stop-color="#6e4f13"/>' +
+        '</linearGradient>' +
+        '<linearGradient id="' + g + '-feed" gradientUnits="userSpaceOnUse" x1="-6" y1="0" x2="6" y2="0">' +
+          '<stop offset="0" stop-color="#0a0b0e"/><stop offset="0.45" stop-color="#33373d"/><stop offset="1" stop-color="#08090b"/>' +
+        '</linearGradient>' +
+      '</defs>' +
+      '<g transform="translate(9.6,158.4) rotate(32)">' +
+        '<path d="M9,-142 L12.8,-142 Q13.6,-142 13.6,-141 L13.2,-110 Q13.1,-105.5 10.9,-105.5 Q8.7,-105.5 8.7,-110 L8.7,-141 Q8.7,-142 9,-142 Z" fill="url(#' + g + '-gold)" stroke="#5d430f" stroke-width="0.6"/>' +
+        '<circle cx="11.1" cy="-104" r="2.4" fill="url(#' + g + '-gold)" stroke="#5d430f" stroke-width="0.5"/>' +
+        '<rect x="6.5" y="-147" width="7.1" height="5.5" rx="1.6" fill="' + pen.band + '" stroke="#5d430f" stroke-width="0.5"/>' +
+        '<path d="M-8.8,-98 L-8.8,-132 Q-8.8,-148 0,-148 Q8.8,-148 8.8,-132 L8.8,-98 Q0,-95.5 -8.8,-98 Z" fill="url(#' + g + '-barrel)"/>' +
+        '<ellipse cx="0" cy="-147.2" rx="3" ry="1.9" fill="url(#' + g + '-gold)" stroke="#5d430f" stroke-width="0.4"/>' +
+        '<path d="M-8.8,-108 L8.8,-108 L8.8,-99 Q0,-96.5 -8.8,-99 Z" fill="url(#' + g + '-gold)"/>' +
+        '<line x1="-8.8" y1="-103.5" x2="8.8" y2="-103.5" stroke="#5d430f" stroke-width="0.7" opacity="0.7"/>' +
+        '<line x1="-8.8" y1="-108" x2="8.8" y2="-108" stroke="#5d430f" stroke-width="0.6" opacity="0.6"/>' +
+        '<path d="M-7.2,-54 C-7.8,-70 -8,-84 -8,-100 L8,-100 C8,-84 7.8,-70 7.2,-54 Q0,-51.5 -7.2,-54 Z" fill="url(#' + g + '-barrel)"/>' +
+        '<path d="M-6.2,-102 L-6.5,-130 Q-6.3,-141 -2.8,-145" stroke="#ffffff" stroke-width="2" stroke-linecap="round" fill="none" opacity="0.22"/>' +
+        '<path d="M-5.2,-57 L-5.6,-95" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" opacity="0.18"/>' +
+        '<path d="M7.8,-60 L8,-95" stroke="#ffffff" stroke-width="1" stroke-linecap="round" opacity="0.12"/>' +
+        '<rect x="-7.3" y="-57.5" width="14.6" height="3.6" fill="url(#' + g + '-gold)" stroke="#5d430f" stroke-width="0.4"/>' +
+        '<path d="M-5.2,-30 C-6.4,-38 -7,-46 -7.2,-56 L7.2,-56 C7,-46 6.4,-38 5.2,-30 Q0,-27.8 -5.2,-30 Z" fill="url(#' + g + '-grip)"/>' +
+        '<path d="M-4.4,-34 L-5,-51" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" opacity="0.2"/>' +
+        '<path d="M0,0.5 C-4,-6 -5.2,-16 -5.4,-26 C-5.5,-31 -3.5,-34 0,-34 C3.5,-34 5.5,-31 5.4,-26 C5.2,-16 4,-6 0,0.5 Z" fill="url(#' + g + '-feed)"/>' +
+        '<path d="M0,0 C-2.8,-7 -6,-15 -6.6,-23 C-6.9,-27.5 -5.2,-31.5 -3.4,-33.2 L3.4,-33.2 C5.2,-31.5 6.9,-27.5 6.6,-23 C6,-15 2.8,-7 0,0 Z" fill="url(#' + g + '-nib)" stroke="' + pen.nibLine + '" stroke-width="0.8"/>' +
+        '<path d="M-5.4,-22 C-4.8,-16 -3.4,-10 -1.8,-5" stroke="#fff6d8" stroke-width="1.5" stroke-linecap="round" fill="none" opacity="0.4"/>' +
+        '<path d="M-4.5,-24 Q0,-27.5 4.5,-24" stroke="' + pen.nibLine + '" stroke-width="0.7" fill="none" opacity="0.55"/>' +
+        '<path d="M-3.8,-27.2 Q0,-30 3.8,-27.2" stroke="' + pen.nibLine + '" stroke-width="0.7" fill="none" opacity="0.55"/>' +
+        '<path d="M0,-30.2 L1.5,-28.5 L0,-26.8 L-1.5,-28.5 Z" fill="' + pen.nibLine + '" opacity="0.55"/>' +
+        '<circle cx="0" cy="-20.5" r="1.5" fill="' + pen.nibLine + '"/>' +
+        '<line x1="0" y1="-19" x2="0" y2="-2.5" stroke="' + pen.nibLine + '" stroke-width="1.1"/>' +
+        '<circle cx="0" cy="0.6" r="1.3" fill="#0d1b2e" opacity="0.85"/>' +
+        '<circle cx="-0.4" cy="0.1" r="0.4" fill="#ffffff" opacity="0.8"/>' +
+      '</g></svg>';
+    }
+
+    function pencilSvg(pen, width, height) {
+      var g = "vp-" + pen.id;
+      return '' +
+      '<svg viewBox="0 0 120 165" width="' + width + '" height="' + height + '" style="filter:drop-shadow(4px 7px 6px rgba(10,25,45,0.45));display:block" aria-hidden="true">' +
+      '<defs>' +
+        '<linearGradient id="' + g + '-wood" gradientUnits="userSpaceOnUse" x1="-7" y1="0" x2="7" y2="0">' +
+          '<stop offset="0" stop-color="#c9a061"/><stop offset="0.3" stop-color="#eccd9c"/><stop offset="0.5" stop-color="#f7e3ba"/><stop offset="0.75" stop-color="#e2bc7e"/><stop offset="1" stop-color="#b0824a"/>' +
+        '</linearGradient>' +
+        '<linearGradient id="' + g + '-eraser" gradientUnits="userSpaceOnUse" x1="-7" y1="0" x2="7" y2="0">' +
+          '<stop offset="0" stop-color="#c96f7e"/><stop offset="0.35" stop-color="#eda3ae"/><stop offset="0.55" stop-color="#f6c3cb"/><stop offset="0.8" stop-color="#dd8694"/><stop offset="1" stop-color="#b5576a"/>' +
+        '</linearGradient>' +
+        '<linearGradient id="' + g + '-ferrule" gradientUnits="userSpaceOnUse" x1="-7.5" y1="0" x2="7.5" y2="0">' +
+          '<stop offset="0" stop-color="#767e88"/><stop offset="0.3" stop-color="#c3c9d1"/><stop offset="0.5" stop-color="#f2f4f6"/><stop offset="0.7" stop-color="#aab1ba"/><stop offset="1" stop-color="#646b74"/>' +
+        '</linearGradient>' +
+      '</defs>' +
+      '<g transform="translate(9.6,158.4) rotate(32)">' +
+        '<path d="M-6.8,-133 L-6.8,-141 Q-6.8,-148 0,-148 Q6.8,-148 6.8,-141 L6.8,-133 Q0,-131.6 -6.8,-133 Z" fill="url(#' + g + '-eraser)"/>' +
+        '<path d="M-4.6,-146 L-4.9,-136" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" opacity="0.35"/>' +
+        '<path d="M-7.2,-122 L7.2,-122 L7.2,-134 Q0,-132.6 -7.2,-134 Z" fill="url(#' + g + '-ferrule)"/>' +
+        '<line x1="-7.2" y1="-130.5" x2="7.2" y2="-130.5" stroke="#59616b" stroke-width="0.9" opacity="0.8"/>' +
+        '<line x1="-7.2" y1="-126" x2="7.2" y2="-126" stroke="#59616b" stroke-width="0.9" opacity="0.8"/>' +
+        '<path d="M-7,-30 L-7,-123 L-2.4,-123 L-2.4,-30 Z" fill="' + pen.barrelDark + '"/>' +
+        '<path d="M-2.4,-30 L-2.4,-123 L2.4,-123 L2.4,-30 Z" fill="' + pen.barrelHi + '"/>' +
+        '<path d="M2.4,-30 L2.4,-123 L7,-123 L7,-30 Z" fill="' + pen.barrel + '"/>' +
+        '<path d="M-5.8,-40 L-5.8,-115" stroke="#ffffff" stroke-width="1" stroke-linecap="round" opacity="0.18"/>' +
+        '<path d="M-7,-30 Q-3.5,-27.4 0,-30 Q3.5,-27.4 7,-30 L2.6,-7 Q0,-5.6 -2.6,-7 Z" fill="url(#' + g + '-wood)"/>' +
+        '<path d="M-4.4,-27 L-1.6,-9" stroke="#a87f45" stroke-width="0.7" opacity="0.5"/>' +
+        '<path d="M4.2,-27 L1.8,-9.5" stroke="#a87f45" stroke-width="0.7" opacity="0.4"/>' +
+        '<path d="M-2.6,-7 Q0,-5.6 2.6,-7 L0,0.6 Z" fill="#2e2e33"/>' +
+        '<path d="M-1.2,-6.4 L-0.2,-1" stroke="#8f959e" stroke-width="0.8" stroke-linecap="round" opacity="0.7"/>' +
+      '</g></svg>';
+    }
+
+    function quillSvg(pen, width, height) {
+      var g = "vp-" + pen.id;
+      return '' +
+      '<svg viewBox="0 0 120 165" width="' + width + '" height="' + height + '" style="filter:drop-shadow(4px 7px 6px rgba(10,25,45,0.45));display:block" aria-hidden="true">' +
+      '<defs>' +
+        '<linearGradient id="' + g + '-plume" gradientUnits="userSpaceOnUse" x1="-14" y1="-60" x2="16" y2="-140">' +
+          '<stop offset="0" stop-color="#ddd3ba"/><stop offset="0.35" stop-color="#f4efe4"/><stop offset="0.62" stop-color="#ffffff"/><stop offset="0.85" stop-color="#e9e1cd"/><stop offset="1" stop-color="#c9bc9c"/>' +
+        '</linearGradient>' +
+        '<linearGradient id="' + g + '-shaft" gradientUnits="userSpaceOnUse" x1="-2" y1="0" x2="2" y2="0">' +
+          '<stop offset="0" stop-color="#a08d64"/><stop offset="0.45" stop-color="#e8dcbc"/><stop offset="1" stop-color="#8a7a52"/>' +
+        '</linearGradient>' +
+      '</defs>' +
+      '<g transform="translate(9.6,158.4) rotate(32)">' +
+        '<path d="M-1.2,-26 C-13,-44 -16.5,-72 -13.5,-100 C-11,-124 -3,-141 4.5,-148 C9,-129 10.5,-104 7.5,-79 C5.4,-61 2.6,-42 1.2,-27 C0.4,-24.8 -0.6,-24.8 -1.2,-26 Z" fill="url(#' + g + '-plume)" stroke="#b3a582" stroke-width="0.6"/>' +
+        '<path d="M-1.2,-26 C-9,-40 -12.5,-58 -12.8,-76 C-7,-64 -3.4,-48 -1.8,-32 Z" fill="#d9cfb2" opacity="0.55"/>' +
+        '<g stroke="#c4b694" stroke-width="0.8" stroke-linecap="round" fill="none" opacity="0.75">' +
+          '<path d="M-0.6,-38 C-5,-42 -9,-48 -11.6,-55"/><path d="M-0.2,-52 C-5,-56.5 -9.4,-63 -12.2,-70.5"/><path d="M0.2,-66 C-4.4,-71 -8.6,-78 -11.4,-86"/><path d="M0.8,-80 C-3.4,-85.5 -7,-93 -9.4,-101.5"/><path d="M1.6,-94 C-1.8,-100 -4.6,-108 -6.2,-116.5"/><path d="M2.4,-108 C-0.2,-114.5 -1.8,-122.5 -2.2,-130"/><path d="M1.4,-42 C4,-47 6,-53.5 7,-60.5"/><path d="M1.8,-58 C4.6,-63.5 6.6,-70.5 7.6,-78"/><path d="M2.2,-74 C5,-80 6.8,-87.5 7.6,-95.5"/><path d="M2.8,-90 C5.4,-96.5 6.8,-104 7.2,-112"/><path d="M3.4,-106 C5.6,-112.5 6.6,-120 6.6,-127.5"/>' +
+        '</g>' +
+        '<g stroke="#ffffff" stroke-width="0.9" stroke-linecap="round" fill="none" opacity="0.8">' +
+          '<path d="M0,-59 C-3.6,-64 -6.8,-70.5 -8.8,-78"/><path d="M1.2,-87 C-1.8,-93 -4,-100.5 -5,-108.5"/><path d="M2,-73 C4.2,-79 5.6,-86 6.2,-93.5"/>' +
+        '</g>' +
+        '<path d="M0,0 C-0.7,-14 -1,-28 -0.6,-44 C-0.2,-70 0.8,-100 2.2,-124 C2.8,-134 3.8,-142 4.6,-147.5" stroke="url(#' + g + '-shaft)" stroke-width="2.3" stroke-linecap="round" fill="none"/>' +
+        '<path d="M-2.3,-27 L2.3,-27 L1.1,-6 L0,0.8 L-1.2,-5.5 Z" fill="#e6dcc2" stroke="#9a8a64" stroke-width="0.6"/>' +
+        '<path d="M-1.1,-25 L-0.7,-7" stroke="#ffffff" stroke-width="1" stroke-linecap="round" opacity="0.6"/>' +
+        '<line x1="0" y1="-13" x2="0" y2="-2" stroke="#7d6f4c" stroke-width="0.9"/>' +
+        '<circle cx="0" cy="0.9" r="1.2" fill="#0d1b2e" opacity="0.85"/>' +
+        '<circle cx="-0.4" cy="0.4" r="0.35" fill="#ffffff" opacity="0.8"/>' +
+      '</g></svg>';
+    }
+
+    function markerSvg(pen, width, height) {
+      var g = "vp-" + pen.id;
+      return '' +
+      '<svg viewBox="0 0 120 165" width="' + width + '" height="' + height + '" style="filter:drop-shadow(4px 7px 6px rgba(10,25,45,0.45));display:block" aria-hidden="true">' +
+      '<defs>' +
+        '<linearGradient id="' + g + '-mbarrel" gradientUnits="userSpaceOnUse" x1="-12" y1="0" x2="12" y2="0">' +
+          '<stop offset="0" stop-color="' + pen.barrelDark + '"/><stop offset="0.22" stop-color="' + pen.barrel + '"/><stop offset="0.42" stop-color="' + pen.barrelHi + '"/><stop offset="0.6" stop-color="' + pen.barrel + '"/><stop offset="0.85" stop-color="' + pen.barrelDark + '"/><stop offset="1" stop-color="' + pen.barrelDark + '"/>' +
+        '</linearGradient>' +
+        '<linearGradient id="' + g + '-mfelt" gradientUnits="userSpaceOnUse" x1="-6" y1="0" x2="6" y2="0">' +
+          '<stop offset="0" stop-color="#57492e"/><stop offset="0.4" stop-color="#97824f"/><stop offset="0.6" stop-color="#a8905c"/><stop offset="1" stop-color="#453a24"/>' +
+        '</linearGradient>' +
+        '<linearGradient id="' + g + '-mcollar" gradientUnits="userSpaceOnUse" x1="-9" y1="0" x2="9" y2="0">' +
+          '<stop offset="0" stop-color="#2b2f36"/><stop offset="0.4" stop-color="#59616c"/><stop offset="0.55" stop-color="#79828e"/><stop offset="1" stop-color="#22262c"/>' +
+        '</linearGradient>' +
+      '</defs>' +
+      '<g transform="translate(9.6,158.4) rotate(32)">' +
+        '<path d="M10.5,-140 L13.6,-140 Q14.3,-140 14.3,-139 L13.9,-114 Q13.8,-110 11.8,-110 Q9.8,-110 9.8,-114 L9.8,-139 Q9.8,-140 10.5,-140 Z" fill="url(#' + g + '-mbarrel)" stroke="' + pen.barrelDark + '" stroke-width="0.6"/>' +
+        '<circle cx="11.8" cy="-108.5" r="2.3" fill="' + pen.barrel + '" stroke="' + pen.barrelDark + '" stroke-width="0.5"/>' +
+        '<path d="M-11.5,-96 L-11.5,-130 Q-11.5,-148 0,-148 Q11.5,-148 11.5,-130 L11.5,-96 Q0,-93.8 -11.5,-96 Z" fill="url(#' + g + '-mbarrel)"/>' +
+        '<path d="M-8.6,-102 L-9,-128 Q-8.8,-140 -4.6,-144.5" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" fill="none" opacity="0.25"/>' +
+        '<line x1="-11.5" y1="-97" x2="11.5" y2="-97" stroke="' + pen.barrelDark + '" stroke-width="1.1" opacity="0.8"/>' +
+        '<path d="M-10.5,-52 L-10.5,-97 Q0,-94.8 10.5,-97 L10.5,-52 Q0,-49.8 -10.5,-52 Z" fill="url(#' + g + '-mbarrel)"/>' +
+        '<path d="M-7.8,-58 L-8,-92" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" opacity="0.18"/>' +
+        '<path d="M-10.5,-84 L10.5,-84 L10.5,-64 Q0,-61.8 -10.5,-64 Z" fill="#f2ecd9" opacity="0.92"/>' +
+        '<path d="M-7,-76.5 L7,-76.5" stroke="' + pen.barrel + '" stroke-width="2.4" stroke-linecap="round" opacity="0.75"/>' +
+        '<path d="M-4.5,-69.5 L4.5,-69.5" stroke="' + pen.barrel + '" stroke-width="1.6" stroke-linecap="round" opacity="0.5"/>' +
+        '<path d="M-8.6,-34 C-9.2,-40 -10,-46 -10.4,-53 L10.4,-53 C10,-46 9.2,-40 8.6,-34 Q0,-32 -8.6,-34 Z" fill="url(#' + g + '-mcollar)"/>' +
+        '<path d="M-5.4,-33 L5.4,-33 L4.4,-9 L0,0.8 L-3.2,-4.5 Z" fill="url(#' + g + '-mfelt)" stroke="#3d3320" stroke-width="0.5"/>' +
+        '<path d="M-3.4,-30 L-2,-8" stroke="#c9b57e" stroke-width="1.1" stroke-linecap="round" opacity="0.5"/>' +
+        '<path d="M-3.2,-4.5 L4.4,-9 L3.4,-3.4 L0,0.8 Z" fill="#241d10" opacity="0.65"/>' +
+      '</g></svg>';
+    }
+
+    function penSvg(pen, width, height) {
+      if (pen.kind === "pencil") return pencilSvg(pen, width, height);
+      if (pen.kind === "quill") return quillSvg(pen, width, height);
+      if (pen.kind === "marker") return markerSvg(pen, width, height);
+      return fountainPenSvg(pen, width, height);
+    }
+
+    // --- On-device storage (IndexedDB) --------------------------------------
+    // Pieces, books, chapters, Golden Lines, and voice recordings live in
+    // this browser's own storage on this device. Nothing leaves the device.
+
+    var DB_NAME = "voice-pen-web";
+    var dbPromise = null;
+    function openDb() {
+      if (dbPromise) return dbPromise;
+      dbPromise = new Promise(function (resolve, reject) {
+        if (!window.indexedDB) { reject(new Error("no-indexeddb")); return; }
+        var req = window.indexedDB.open(DB_NAME, 1);
+        req.onupgradeneeded = function () {
+          var db = req.result;
+          if (!db.objectStoreNames.contains("pieces")) db.createObjectStore("pieces", { keyPath: "id", autoIncrement: true });
+          if (!db.objectStoreNames.contains("books")) db.createObjectStore("books", { keyPath: "id", autoIncrement: true });
+          if (!db.objectStoreNames.contains("chapters")) {
+            var cs = db.createObjectStore("chapters", { keyPath: "id", autoIncrement: true });
+            cs.createIndex("bookId", "bookId", { unique: false });
+          }
+          if (!db.objectStoreNames.contains("golden")) db.createObjectStore("golden", { keyPath: "id", autoIncrement: true });
+          if (!db.objectStoreNames.contains("audio")) db.createObjectStore("audio", { keyPath: "key" });
+        };
+        req.onsuccess = function () { resolve(req.result); };
+        req.onerror = function () { reject(req.error || new Error("db-open-failed")); };
+      });
+      return dbPromise;
+    }
+    function dbTx(storeNames, mode, work) {
+      return openDb().then(function (db) {
+        return new Promise(function (resolve, reject) {
+          var tx = db.transaction(storeNames, mode);
+          var out;
+          tx.oncomplete = function () { resolve(out); };
+          tx.onerror = function () { reject(tx.error || new Error("db-tx-failed")); };
+          tx.onabort = function () { reject(tx.error || new Error("db-tx-aborted")); };
+          try { out = work(tx); } catch (e) { reject(e); }
+        });
+      });
+    }
+    function reqPromise(req) {
+      return new Promise(function (resolve, reject) {
+        req.onsuccess = function () { resolve(req.result); };
+        req.onerror = function () { reject(req.error || new Error("db-req-failed")); };
+      });
+    }
+    function getAllFrom(storeName) {
+      return dbTx([storeName], "readonly", function (tx) {
+        return tx.objectStore(storeName).getAll();
+      }).then(function (rows) { return rows || []; });
+    }
+    function putRow(storeName, row) {
+      var captured;
+      return dbTx([storeName], "readwrite", function (tx) {
+        var req = tx.objectStore(storeName).put(row);
+        req.onsuccess = function () { captured = req.result; };
+        return req;
+      }).then(function () { return captured; });
+    }
+    function addRow(storeName, row) {
+      var captured;
+      return dbTx([storeName], "readwrite", function (tx) {
+        var req = tx.objectStore(storeName).add(row);
+        req.onsuccess = function () { captured = req.result; };
+        return req;
+      }).then(function () { return captured; });
+    }
+    function deleteRow(storeName, key) {
+      return dbTx([storeName], "readwrite", function (tx) {
+        return tx.objectStore(storeName).delete(key);
+      });
+    }
+    function getRow(storeName, key) {
+      return dbTx([storeName], "readonly", function (tx) {
+        return tx.objectStore(storeName).get(key);
+      });
+    }
+    function getChaptersForBook(bookId) {
+      return dbTx(["chapters"], "readonly", function (tx) {
+        return tx.objectStore("chapters").index("bookId").getAll(bookId);
+      }).then(function (rows) {
+        rows = rows || [];
+        rows.sort(function (a, b) { return a.id - b.id; });
+        return rows;
+      });
+    }
+    function audioKey(kind, id) { return kind + ":" + id; }
+
+    // --- Checking the microphone ---------------------------------------------
+    // Talk asks for the microphone DIRECTLY (a real getUserMedia ask) —
+    // that direct ask is what makes the browser show its "Allow the
+    // microphone?" question. The browser's permission ledger is only
+    // trusted when it already reads "granted": a copy fenced inside
+    // another page can read "denied" when nobody was ever asked and
+    // nobody ever said no, and trusting that reading leaves the pen
+    // silent without ever asking. A refusal is read afterward to tell
+    // a true "off" (fix it in the browser's site settings) from a
+    // refusal with no question ever shown (the page around this one is
+    // holding the microphone back — open this page in Chrome itself).
+
+    function pageHoldsMicrophoneBack() {
+      try {
+        var policy = document.permissionsPolicy;
+        if (policy && typeof policy.allowsFeature === "function") {
+          return !policy.allowsFeature("microphone");
+        }
+      } catch (e) { /* No way to ask — assume not fenced. */ }
+      return false;
+    }
+
+    function microphonePermission() {
+      return new Promise(function (resolve) {
+        try {
+          if (navigator.permissions && typeof navigator.permissions.query === "function") {
+            navigator.permissions.query({ name: "microphone" }).then(function (status) {
+              resolve(status.state);
+            }, function () { resolve("unknown"); });
+            return;
+          }
+        } catch (e) { /* Some browsers can't be asked this way. */ }
+        resolve("unknown");
+      });
+    }
+
+    function diagnoseMicrophone() {
+      if (pageHoldsMicrophoneBack()) return Promise.resolve({ kind: "held-back" });
+      return microphonePermission().then(function (permission) {
+        if (permission === "granted") return { kind: "ready" };
+        if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+          return navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+            stream.getTracks().forEach(function (track) { track.stop(); });
+            return { kind: "ready" };
+          }, function (error) {
+            var name = error && error.name ? error.name : "";
+            if (name === "NotFoundError" || name === "OverconstrainedError") return { kind: "none-found" };
+            if (name === "NotAllowedError" || name === "SecurityError") {
+              if (pageHoldsMicrophoneBack()) return { kind: "held-back" };
+              return microphonePermission().then(function (after) {
+                return after === "denied" ? { kind: "turned-off" } : { kind: "held-back" };
+              });
+            }
+            return { kind: "unknown" };
+          });
+        }
+        return permission === "denied" ? { kind: "turned-off" } : { kind: "unknown" };
+      });
+    }
+
+    // Plain big-print words, with the steps for a plain browser page —
+    // Chrome's own site settings — never another app's Settings.
+    function micProblemText(diagnosis) {
+      switch (diagnosis.kind) {
+        case "held-back":
+          return "This page is being shown inside another page or app window, and that window is holding the microphone back — so the pen can't hear you here, and no permission tap can lift that fence from inside. Open this page's address in the Chrome browser itself, and Chrome will ask “Allow the microphone?” the normal way. On this copy everything else still works: type on the page, save your pieces, and have them read back to you.";
+        case "turned-off":
+          return "The microphone is turned off for this page, so the pen can't hear you. Fix it in the browser: tap the little lock or sliders icon at the left end of the address bar at the very top, tap “Site settings,” tap “Microphone,” and choose “Allow.” Then close this page, open it again, and tap Talk. If this page has no address bar at the top, it opened inside another app, where there are no site settings to fix — open this page's address in the Chrome browser itself instead, and fix it there.";
+        case "none-found":
+          return "No microphone could be found on this device, so the pen has nothing to listen with.";
+        default:
+          return "Voice Pen couldn't reach the microphone. Every word already on the page is safe — tap Talk to try again.";
+      }
+    }
+
+    // --- App state -------------------------------------------------------------
+
+    var state = {
+      view: "write",               // write | pieces | book | golden | read | titlepage
+      target: { kind: "piece" },   // or {kind:"chapter", bookId, chapterId, bookTitle, chapterNumber}
+      currentId: null,
+      title: "",
+      body: "",
+      folder: "",
+      folderFilter: "All",
+      pieces: [],
+      books: [],
+      goldenLines: [],
+      chapters: [],                // chapters of the open/selected book
+      selectedBookId: null,
+      readingPiece: null,
+      readPage: 0,
+      turnBack: false,
+      recording: false,
+      voiceReady: false,
+      listening: false,
+      micChecking: false,
+      speaking: false,
+      saving: false,
+      savingLine: false,
+      confirmDeleteId: null,
+      confirmDeleteBookId: null,
+      confirmDeleteChapterId: null,
+      confirmDeleteLineId: null,
+      hasAudio: false,
+      storageOk: true
+    };
+
+    // Choices, remembered on this device.
+    var penId = stored("voice-pen-pen", "fountain");
+    var inkName = stored("voice-pen-ink", "Ink Blue");
+    var pageName = stored("voice-pen-page", "White");
+    var paper = stored("voice-pen-paper", "plain");
+    var script = stored("voice-pen-script", "print");
+    var fixPin = stored("voice-pen-fix-pin", "on") !== "off";
+
+    function currentPen() {
+      for (var i = 0; i < PENS.length; i++) if (PENS[i].id === penId) return PENS[i];
+      return PENS[0];
+    }
+    function currentInk() {
+      for (var i = 0; i < INKS.length; i++) if (INKS[i].name === inkName) return INKS[i];
+      return INKS[0];
+    }
+    function currentPage() {
+      for (var i = 0; i < PAGE_COLORS.length; i++) if (PAGE_COLORS[i].name === pageName) return PAGE_COLORS[i];
+      return PAGE_COLORS[0];
+    }
+
+    // Speech / recorder working refs (the React version's useRef set).
+    var fieldFocused = false;
+    var recognition = null;
+    var starting = false;
+    var wantListening = false;
+    var recognitionLive = false;
+    var restartTimer = null;
+    var watchdogTimer = null;
+    var heardSpeech = false;
+    var heardAny = false;
+    var dictationBase = "";
+    var interimText = "";
+    var penTimer = null;
+    var penActive = false;
+    var celebrated = 0;
+    var cheerTimer = null;
+    var recorder = null;
+    var recordChunks = [];
+    var recordStream = null;
+    var pendingAudio = null;       // Blob recorded but not yet saved with a piece
+    var resumeListeningAfterRead = false;
+    var prevBodyForWet = "";
+    var wetText = "";
+    var wetTimer = null;
+    var lastBodyForPen = "";
+    var audioObjectUrl = null;
+
+    var els = {};
+    [
+      "tab-write", "tab-pieces", "tab-book", "tab-golden",
+      "view-write", "view-pieces", "view-book", "view-golden", "view-read", "view-titlepage",
+      "chapter-banner", "chapter-banner-text", "back-to-book",
+      "title-label", "piece-title",
+      "talk-btn", "talk-icon-mic", "talk-icon-stop", "talk-pulse", "talk-label", "talk-hint",
+      "speech-error-box", "speech-error-text", "try-talk-again", "check-mic",
+      "recording-status", "voice-ready-status", "type-instead",
+      "pen-choices", "ink-choices", "page-choices", "paper-choices", "script-choices",
+      "fix-pin-chip", "folder-row", "folder-choices",
+      "command-notice", "sheet", "ink-twin", "body-editor",
+      "scratch-btn", "save-line-btn", "close-keyboard-btn",
+      "pen-glide", "pen-anim",
+      "audio-block", "audio-player",
+      "word-count", "cheer",
+      "save-btn", "record-btn", "read-btn", "title-page-btn", "send-btn", "doc-btn",
+      "copy-btn", "fix-words-btn", "new-piece-btn",
+      "status",
+      "titlepage-sheet", "titlepage-book", "titlepage-title", "titlepage-rule", "titlepage-back",
+      "print-book-title", "print-piece-title", "print-sheet-title", "print-sheet-body",
+      "pieces-new", "filter-choices", "pieces-loading", "pieces-empty", "pieces-filter-empty",
+      "pieces-list", "pieces-status",
+      "read-back", "read-title", "read-sheet", "read-page-anim", "read-page-text",
+      "read-page-count", "read-prev", "read-next", "read-open-write",
+      "golden-empty", "golden-list", "golden-status",
+      "book-list-part", "book-open-part", "new-book-title", "start-book-btn",
+      "books-empty", "books-list",
+      "all-books-btn", "open-book-title", "next-chapter-btn", "chapters-empty",
+      "contents-card", "contents-list", "chapters-list", "book-status"
+    ].forEach(function (id) { els[id] = $(id); });
+
+    function setStatus(text) {
+      [els["status"], els["pieces-status"], els["golden-status"], els["book-status"]].forEach(function (el) {
+        if (!el) return;
+        el.textContent = text || "";
+        el.classList.toggle("hidden", !text);
+      });
+    }
+    function setTalkHint(text) { els["talk-hint"].textContent = text; }
+    function setSpeechError(text) {
+      els["speech-error-text"].textContent = text || "";
+      els["speech-error-box"].classList.toggle("hidden", !text);
+    }
+    function setCommandNotice(text) {
+      els["command-notice"].textContent = text || "";
+      els["command-notice"].classList.toggle("hidden", !text);
+    }
+
+    // --- Paper & sheet styling ---------------------------------------------
+    function sheetBackground() {
+      var pg = currentPage();
+      if (paper === "legal") return { bg: "#fdf0a6", image: "repeating-linear-gradient(to bottom, transparent 0 39px, #9db8dd 39px 40px)" };
+      if (paper === "parchment") return { bg: "#f4e7bd", image: "radial-gradient(ellipse at center, #f4e7bd 55%, #d9bc7a 100%)" };
+      if (paper === "index") return { bg: "#fffef8", image: "linear-gradient(to bottom, transparent 0 34px, #ce3e3e 34px 36px, transparent 36px), repeating-linear-gradient(to bottom, transparent 0 39px, #a9c2e4 39px 40px)" };
+      if (paper === "ruled") return { bg: pg.bg, image: "repeating-linear-gradient(to bottom, transparent 0 39px, rgba(90,130,180,0.45) 39px 40px)" };
+      return { bg: pg.bg, image: "none" };
+    }
+    function applySheetStyle(el) {
+      if (!el) return;
+      var s = sheetBackground();
+      el.style.backgroundColor = s.bg;
+      el.style.backgroundImage = s.image;
+      el.style.color = currentInk().color;
+      if (currentPage().name === "Night" && paper === "plain") el.style.color = currentInk().color === "#1a1a1a" ? "#f5f7fa" : currentInk().color;
+    }
+    function writingClass() { return script === "cursive" ? "writing writing-cursive" : "writing"; }
+
+    // --- Choices rendering ---------------------------------------------------
+    function makeChip(label, active, onClick, swatchHtml) {
+      var b = document.createElement("button");
+      b.type = "button"; b.className = "chip" + (active ? " active" : ""); b.setAttribute("aria-pressed", active ? "true" : "false");
+      if (swatchHtml) { var s = document.createElement("span"); s.innerHTML = swatchHtml; b.appendChild(s.firstChild || s); }
+      var t = document.createElement("span"); t.textContent = label; b.appendChild(t);
+      b.addEventListener("click", onClick); return b;
+    }
+    function renderChoices() {
+      // Pens
+      els["pen-choices"].innerHTML = "";
+      PENS.forEach(function(p){
+        var chip = makeChip(p.name, penId===p.id, function(){ penId=p.id; store("voice-pen-pen", penId); renderChoices(); updateSheet(); });
+        var holder=document.createElement("span"); holder.innerHTML=penSvg(p,22,30); holder.style.display="inline-flex"; chip.insertBefore(holder, chip.firstChild);
+        els["pen-choices"].appendChild(chip);
+      });
+      // Inks
+      els["ink-choices"].innerHTML="";
+      INKS.forEach(function(ink){
+        var sw='<span class="swatch" style="background:'+ink.color+'"></span>';
+        els["ink-choices"].appendChild(makeChip(ink.name, inkName===ink.name, function(){ inkName=ink.name; store("voice-pen-ink", inkName); renderChoices(); updateSheet(); }, sw));
+      });
+      // Pages
+      els["page-choices"].innerHTML="";
+      PAGE_COLORS.forEach(function(pg){
+        var sw='<span class="swatch swatch-square" style="background:'+pg.bg+'"></span>';
+        els["page-choices"].appendChild(makeChip(pg.name, pageName===pg.name, function(){ pageName=pg.name; store("voice-pen-page", pageName); renderChoices(); updateSheet(); }, sw));
+      });
+      // Papers
+      els["paper-choices"].innerHTML="";
+      PAPERS.forEach(function(pp){
+        var sw = pp.swatch ? '<span class="swatch swatch-square" style="background:'+pp.swatch+'"></span>' : '<span class="swatch swatch-square" style="background:#fff"></span>';
+        els["paper-choices"].appendChild(makeChip(pp.name, paper===pp.id, function(){ paper=pp.id; store("voice-pen-paper", paper); renderChoices(); updateSheet(); }, sw));
+      });
+      // Script
+      els["script-choices"].innerHTML="";
+      [["print","Block Letters"],["cursive","Cursive"]].forEach(function(pair){
+        els["script-choices"].appendChild(makeChip(pair[1], script===pair[0], function(){ script=pair[0]; store("voice-pen-script", script); renderChoices(); updateSheet(); }));
+      });
+      // Fix pin
+      els["fix-pin-chip"].textContent = fixPin ? "Fix pin to pen — On" : "Fix pin to pen — Off";
+      els["fix-pin-chip"].setAttribute("aria-pressed", fixPin?"true":"false");
+      // Folders for current piece
+      els["folder-choices"].innerHTML="";
+      els["folder-choices"].appendChild(makeChip("No Folder", state.folder==="", function(){ setFolder(""); }));
+      FOLDERS.forEach(function(f){
+        els["folder-choices"].appendChild(makeChip(f, state.folder===f, function(){ setFolder(f); }));
+      });
+      // Filters
+      els["filter-choices"].innerHTML="";
+      ["All"].concat(FOLDERS).concat(["No Folder"]).forEach(function(f){
+        els["filter-choices"].appendChild(makeChip(f, state.folderFilter===f, function(){ state.folderFilter=f; renderChoices(); renderPieces(); }));
+      });
+    }
+    function setFolder(f) {
+      state.folder = f || "";
+      if (state.folder) {
+        // Folder-paper mapping, hand swap still allowed afterwards
+        if (state.folder==="Sermons"){ paper="parchment"; store("voice-pen-paper", paper); }
+        else if (state.folder==="Stories"){ pageName="Cream"; store("voice-pen-page", pageName); if(paper==="parchment"||paper==="legal") { paper="plain"; store("voice-pen-paper", paper);} }
+        else if (state.folder==="Letters"){ pageName="White"; store("voice-pen-page", pageName); paper="plain"; store("voice-pen-paper", paper); }
+        else if (state.folder==="Notes"){ paper="legal"; store("voice-pen-paper", paper); }
+        setCommandNotice("Put in " + state.folder + " — this piece will be kept in " + state.folder + " on its " + (FOLDER_PAPER_LABEL[state.folder]||"paper") + ".");
+      } else {
+        setCommandNotice("No folder — this piece is out of its folder.");
+      }
+      renderChoices(); updateSheet();
+    }
+
+    // --- Sheet / twin / pen --------------------------------------------------
+    function updateSheet() {
+      var body = state.body || "";
+      // Title input sync (avoid clobbering while typing)
+      if (document.activeElement !== els["piece-title"]) els["piece-title"].value = state.title || "";
+      if (document.activeElement !== els["body-editor"]) els["body-editor"].value = body;
+      els["body-editor"].className = "ink-field " + writingClass();
+      els["ink-twin"].className = "ink-twin " + writingClass();
+      applySheetStyle(els["sheet"]); applySheetStyle(els["read-sheet"]); applySheetStyle(els["titlepage-sheet"]);
+      els["sheet"].style.color = currentInk().color;
+      // Twin with wet ink
+      var twinHtml = "";
+      if (!body) {
+        twinHtml = '<span class="placeholder-ink">Tap Talk above and just talk — your words will land here. You can type here, too\u2026</span>';
+      } else if (wetText && body.slice(-wetText.length)===wetText) {
+        var dry = body.slice(0, body.length-wetText.length);
+        twinHtml = escapeHtml(dry) + '<span class="wet-ink">' + escapeHtml(wetText) + '</span>';
+      } else {
+        twinHtml = escapeHtml(body);
+      }
+      if (interimText) twinHtml += '<span style="opacity:.55">' + escapeHtml((body && !/[\s\n]$/.test(body) ? " " : "") + interimText) + '</span>';
+      els["ink-twin"].innerHTML = twinHtml + "\n ";
+      // Word count + cheer
+      var c = wordCount(body);
+      els["word-count"].textContent = c + (c===1?" word":" words");
+      var m = milestoneFor(c);
+      if (m>0 && m>celebrated) {
+        celebrated=m;
+        els["cheer"].textContent = "\uD83C\uDF89 " + m + " words! Wonderful writing — keep going!";
+        els["cheer"].classList.remove("hidden");
+        if (cheerTimer) clearTimeout(cheerTimer);
+        cheerTimer=setTimeout(function(){ els["cheer"].classList.add("hidden"); }, 5000);
+      }
+      // Print helpers
+      els["print-piece-title"].textContent = state.title || "Untitled piece";
+      els["print-sheet-title"].textContent = state.title || "";
+      els["print-sheet-body"].textContent = body;
+      els["print-sheet-body"].className = "writing print-only " + (script==="cursive"?"writing-cursive":"");
+      els["print-book-title"].textContent = state.target.kind==="chapter" ? (state.target.bookTitle||"") : "";
+      els["titlepage-title"].textContent = state.title || "Untitled piece";
+      els["titlepage-book"].textContent = state.target.kind==="chapter" ? (state.target.bookTitle||"") : "";
+      els["titlepage-book"].classList.toggle("hidden", state.target.kind!=="chapter");
+      els["titlepage-rule"].style.background = currentInk().color;
+      // Chapter banner
+      if (state.target.kind==="chapter") {
+        els["chapter-banner"].classList.remove("hidden");
+        els["chapter-banner-text"].textContent = "Writing Chapter " + (state.target.chapterNumber||"") + " of \u201C" + (state.target.bookTitle||"Your Book") + "\u201D";
+        els["title-label"].textContent = "Title of this chapter";
+      } else {
+        els["chapter-banner"].classList.add("hidden");
+        els["title-label"].textContent = "Title of this piece";
+      }
+      // Pen
+      els["pen-anim"].innerHTML = penSvg(currentPen(), 92, 126);
+      updatePenPosition(body);
+      // Audio block
+      els["audio-block"].classList.toggle("hidden", !state.hasAudio && !pendingAudio);
+      els["recording-status"].classList.toggle("hidden", !state.recording);
+      els["voice-ready-status"].classList.toggle("hidden", !(state.voiceReady && pendingAudio));
+      // Tabs counts
+      els["tab-pieces"].textContent = "Pieces (" + state.pieces.length + ")";
+      els["tab-golden"].textContent = "Golden Lines (" + state.goldenLines.length + ")";
+      els["tab-write"].classList.toggle("active", state.view==="write"||state.view==="read"||state.view==="titlepage");
+      els["tab-pieces"].classList.toggle("active", state.view==="pieces");
+      els["tab-book"].classList.toggle("active", state.view==="book");
+      els["tab-golden"].classList.toggle("active", state.view==="golden");
+    }
+    function updatePenPosition(body) {
+      var lines = (body||"").split("\n");
+      var last = lines[lines.length-1] || "";
+      var left = 28 + Math.min(last.length*13, 520);
+      var top = 44 + Math.min((lines.length-1)*40, 360);
+      // Wrap estimate for long lines
+      var wraps = Math.floor(last.length/42);
+      top += wraps*40; left = wraps>0 ? 28 + (last.length%42)*13 : left;
+      els["pen-glide"].style.left = left+"px";
+      els["pen-glide"].style.top = top+"px";
+    }
+    function triggerPen() {
+      penActive=true; els["pen-anim"].className="pen-writing";
+      if (penTimer) clearTimeout(penTimer);
+      penTimer=setTimeout(function(){ penActive=false; els["pen-anim"].className="pen-resting"; },700);
+    }
+    function markWet(newText) {
+      wetText=newText||"";
+      if (wetTimer) clearTimeout(wetTimer);
+      wetTimer=setTimeout(function(){ wetText=""; updateSheet(); },3200);
+    }
+
+    // --- Views -----------------------------------------------------------------
+    function showView(v) {
+      state.view=v;
+      els["view-write"].classList.toggle("hidden", v!=="write");
+      els["view-pieces"].classList.toggle("hidden", v!=="pieces");
+      els["view-book"].classList.toggle("hidden", v!=="book");
+      els["view-golden"].classList.toggle("hidden", v!=="golden");
+      els["view-read"].classList.toggle("hidden", v!=="read");
+      els["view-titlepage"].classList.toggle("hidden", v!=="titlepage");
+      updateSheet();
+      if (v==="pieces") renderPieces();
+      if (v==="golden") renderGolden();
+      if (v==="book") { renderBooks(); if(state.selectedBookId) renderChapters(); }
+      window.scrollTo(0,0);
+    }
+
+    // --- Loading ----------------------------------------------------------------
+    function loadAll() {
+      els["pieces-loading"].classList.remove("hidden");
+      return Promise.all([getAllFrom("pieces"), getAllFrom("books"), getAllFrom("golden")]).then(function(res){
+        state.pieces=(res[0]||[]).slice().sort(function(a,b){return (b.updatedAt||0)-(a.updatedAt||0);});
+        state.books=(res[1]||[]).slice().sort(function(a,b){return (b.createdAt||0)-(a.createdAt||0);});
+        state.goldenLines=(res[2]||[]).slice().sort(function(a,b){return (b.createdAt||0)-(a.createdAt||0);});
+        state.storageOk=true;
+      }).catch(function(){
+        state.storageOk=false; state.pieces=[]; state.books=[]; state.goldenLines=[];
+        setStatus("This browser would not open its on-device storage, so pieces cannot be kept between visits here. You can still write, read back, and make a Word document in this visit.");
+      }).finally(function(){ els["pieces-loading"].classList.add("hidden"); updateSheet(); });
+    }
+
+    // --- Save ---------------------------------------------------------------------
+    function saveCurrent(silent) {
+      if (state.saving) return Promise.resolve(null);
+      var title=(state.title||"").trim(); var body=state.body||"";
+      if (!title && !body.trim()) { if(!silent) setStatus("Write a little first, then tap Save."); return Promise.resolve(null); }
+      state.saving=true; updateSheet();
+      var now=Date.now();
+      var done=function(id){
+        state.saving=false; state.currentId=id;
+        if (pendingAudio) {
+          var kind = state.target.kind==="chapter" ? "chapter" : "piece";
+          var blob=pendingAudio;
+          return putRow("audio", {key: audioKey(kind,id), blob: blob, type: blob.type||"audio/webm"}).then(function(){ state.hasAudio=true; state.voiceReady=false; if(!silent) setStatus("Saved — and your voice recording is kept with it on this device."); updateSheet(); return id; }).catch(function(){ if(!silent) setStatus("Saved. The voice recording could not be kept on this device, but your words are saved."); updateSheet(); return id; });
+        }
+        if(!silent) setStatus("Saved on this device.");
+        updateSheet(); return id;
+      };
+      if (state.target.kind==="chapter") {
+        var chRow={ bookId: state.target.bookId, title: title||("Chapter "+(state.target.chapterNumber||"")), body: body, createdAt: now, updatedAt: now };
+        if (state.target.chapterId) chRow.id=state.target.chapterId;
+        // Preserve createdAt if updating
+        var p = state.target.chapterId ? getRow("chapters", state.target.chapterId).then(function(old){ if(old) chRow.createdAt=old.createdAt; return putRow("chapters", chRow); }) : addRow("chapters", chRow);
+        return p.then(function(id){ if(!state.target.chapterId) state.target.chapterId=id; return getChaptersForBook(state.target.bookId).then(function(rows){ state.chapters=rows; return done(id); }); }).catch(function(){ state.saving=false; setStatus("Saving did not work in this browser. Your words are still on the page — try making a Word document to keep them."); return null; });
+      } else {
+        var row={ title: title, body: body, folder: state.folder||"", createdAt: now, updatedAt: now };
+        if (state.currentId) row.id=state.currentId;
+        var pp = state.currentId ? getRow("pieces", state.currentId).then(function(old){ if(old) row.createdAt=old.createdAt; return putRow("pieces", row); }) : addRow("pieces", row);
+        return pp.then(function(id){ return loadAll().then(function(){ return done(id); }); }).catch(function(){ state.saving=false; setStatus("Saving did not work in this browser. Your words are still on the page — try making a Word document to keep them."); return null; });
+      }
+    }
+
+    // --- Golden Lines ---------------------------------------------------------------
+    function saveGoldenLine() {
+      if (state.savingLine) return;
+      var line=lastCompleteSentence(state.body||"");
+      if (!line) { setCommandNotice("No sentence to keep yet — say or write a sentence first, then save that line."); return; }
+      state.savingLine=true;
+      addRow("golden", { text: line, sourceTitle: state.title||"Untitled piece", createdAt: Date.now() }).then(function(){
+        state.savingLine=false; setCommandNotice("\u2726 Kept in Golden Lines: \u201C"+line+"\u201D — and it stays on your page, too.");
+        return loadAll();
+      }).catch(function(){ state.savingLine=false; setCommandNotice("That line could not be kept on this device, but it is still safe on your page."); });
+    }
+
+    // --- Pieces list ------------------------------------------------------------------
+    function renderPieces() {
+      var list=els["pieces-list"]; list.innerHTML="";
+      var filtered=state.pieces.filter(function(p){
+        if (state.folderFilter==="All") return true;
+        if (state.folderFilter==="No Folder") return !p.folder;
+        return p.folder===state.folderFilter;
+      });
+      els["pieces-empty"].classList.toggle("hidden", state.pieces.length!==0);
+      els["pieces-filter-empty"].classList.toggle("hidden", !(state.pieces.length>0 && filtered.length===0));
+      if (state.pieces.length>0 && filtered.length===0) els["pieces-filter-empty"].textContent="Nothing in "+state.folderFilter+" yet.";
+      filtered.forEach(function(p){
+        var li=document.createElement("li"); li.className="card";
+        var h=document.createElement("p"); h.className="writing"; h.style.cssText="font-size:1.375rem;font-weight:600;margin:0;"; h.textContent=p.title||"Untitled piece"; li.appendChild(h);
+        var meta=document.createElement("p"); meta.style.cssText="margin:.25rem 0 0;font-size:1rem;color:var(--dim);"; meta.textContent=(p.folder? p.folder+" \u00B7 ":"") + formatDate(p.updatedAt||p.createdAt||Date.now()) + " \u00B7 " + wordCount(p.body||"") + " words"; li.appendChild(meta);
+        var prev=document.createElement("p"); prev.className="clamp2 writing"; prev.style.cssText="margin:.5rem 0 0;font-size:1.125rem;"; prev.textContent=p.body||""; li.appendChild(prev);
+        var acts=document.createElement("div"); acts.className="card-actions";
+        function btn(label, cls, fn){ var b=document.createElement("button"); b.type="button"; b.className="btn "+(cls||""); b.textContent=label; b.addEventListener("click", fn); return b; }
+        acts.appendChild(btn("Read", "btn-accent", function(){ openRead(p); }));
+        acts.appendChild(btn("Open to Write", "", function(){ openPiece(p); }));
+        if (state.confirmDeleteId===p.id) {
+          acts.appendChild(btn("Yes, Delete", "btn-danger", function(){ deleteRow("pieces", p.id).then(function(){ return deleteRow("audio", audioKey("piece",p.id)).catch(function(){}); }).then(function(){ state.confirmDeleteId=null; if(state.currentId===p.id){ state.currentId=null; } return loadAll(); }).then(function(){ renderPieces(); setStatus("Deleted."); }); }));
+          acts.appendChild(btn("Keep It", "", function(){ state.confirmDeleteId=null; renderPieces(); }));
+        } else {
+          acts.appendChild(btn("Delete", "", function(){ state.confirmDeleteId=p.id; renderPieces(); }));
+        }
+        li.appendChild(acts); list.appendChild(li);
+      });
+    }
+    function openPiece(p) {
+      stopListening(); stopReading();
+      state.target={kind:"piece"}; state.currentId=p.id; state.title=p.title||""; state.body=p.body||""; state.folder=p.folder||""; celebrated=milestoneFor(wordCount(state.body)); pendingAudio=null; state.voiceReady=false;
+      checkHasAudio("piece", p.id);
+      renderChoices(); showView("write"); setStatus("");
+    }
+    function checkHasAudio(kind, id) {
+      state.hasAudio=false;
+      if (!id) { updateSheet(); return; }
+      getRow("audio", audioKey(kind,id)).then(function(row){
+        state.hasAudio=!!row;
+        if (row && row.blob) { if(audioObjectUrl) URL.revokeObjectURL(audioObjectUrl); audioObjectUrl=URL.createObjectURL(row.blob); els["audio-player"].src=audioObjectUrl; }
+        updateSheet();
+      }).catch(function(){ updateSheet(); });
+    }
+
+    // --- Read view -----------------------------------------------------------------------
+    function openRead(p) {
+      state.readingPiece=p; state.readPage=0; state.turnBack=false; renderRead(); showView("read");
+    }
+    function renderRead() {
+      var p=state.readingPiece; if(!p) return;
+      els["read-title"].textContent=p.title||"Untitled piece";
+      var pages=paginateText(p.body||"",90);
+      if (state.readPage>=pages.length) state.readPage=pages.length-1;
+      if (state.readPage<0) state.readPage=0;
+      els["read-page-text"].textContent=pages[state.readPage]||"";
+      els["read-page-text"].className="writing "+(script==="cursive"?"writing-cursive":"");
+      els["read-page-count"].textContent="Page "+(state.readPage+1)+" of "+pages.length;
+      els["read-prev"].disabled=state.readPage<=0; els["read-next"].disabled=state.readPage>=pages.length-1;
+      applySheetStyle(els["read-sheet"]); els["read-sheet"].style.color=currentInk().color;
+      els["read-page-anim"].className=state.turnBack?"page-turn-back":"page-turn-next";
+    }
+
+    // --- Golden rendering -------------------------------------------------------------------
+    function renderGolden() {
+      var list=els["golden-list"]; list.innerHTML="";
+      els["golden-empty"].classList.toggle("hidden", state.goldenLines.length!==0);
+      state.goldenLines.forEach(function(g){
+        var li=document.createElement("li"); li.className="card card-gold";
+        var q=document.createElement("p"); q.className="writing"; q.style.cssText="font-size:1.375rem;margin:0;"; q.textContent="\u201C"+g.text+"\u201D"; li.appendChild(q);
+        var meta=document.createElement("p"); meta.style.cssText="margin:.5rem 0 0;font-size:1rem;color:var(--dim);"; meta.textContent="From \u201C"+(g.sourceTitle||"Untitled piece")+"\u201D \u00B7 "+formatDate(g.createdAt||Date.now()); li.appendChild(meta);
+        var acts=document.createElement("div"); acts.className="card-actions";
+        var copyB=document.createElement("button"); copyB.type="button"; copyB.className="btn"; copyB.textContent="Copy Line"; copyB.addEventListener("click", function(){ copyText(g.text, "Golden line copied."); }); acts.appendChild(copyB);
+        if (state.confirmDeleteLineId===g.id) {
+          var yes=document.createElement("button"); yes.type="button"; yes.className="btn btn-danger"; yes.textContent="Yes, Delete"; yes.addEventListener("click", function(){ deleteRow("golden", g.id).then(function(){ state.confirmDeleteLineId=null; return loadAll(); }).then(function(){ renderGolden(); }); }); acts.appendChild(yes);
+          var keep=document.createElement("button"); keep.type="button"; keep.className="btn"; keep.textContent="Keep It"; keep.addEventListener("click", function(){ state.confirmDeleteLineId=null; renderGolden(); }); acts.appendChild(keep);
+        } else {
+          var del=document.createElement("button"); del.type="button"; del.className="btn"; del.textContent="Delete"; del.addEventListener("click", function(){ state.confirmDeleteLineId=g.id; renderGolden(); }); acts.appendChild(del);
+        }
+        li.appendChild(acts); list.appendChild(li);
+      });
+    }
+
+    // --- Books ----------------------------------------------------------------------------------
+    function renderBooks() {
+      var list=els["books-list"]; list.innerHTML="";
+      els["books-empty"].classList.toggle("hidden", state.books.length!==0);
+      els["book-list-part"].classList.toggle("hidden", !!state.selectedBookId);
+      els["book-open-part"].classList.toggle("hidden", !state.selectedBookId);
+      state.books.forEach(function(b){
+        var li=document.createElement("li"); li.className="card";
+        var h=document.createElement("p"); h.className="writing"; h.style.cssText="font-size:1.375rem;font-weight:600;margin:0;"; h.textContent=b.title; li.appendChild(h);
+        var meta=document.createElement("p"); meta.style.cssText="margin:.25rem 0 0;font-size:1rem;color:var(--dim);"; meta.textContent="Started "+formatDate(b.createdAt||Date.now()); li.appendChild(meta);
+        var acts=document.createElement("div"); acts.className="card-actions";
+        var open=document.createElement("button"); open.type="button"; open.className="btn btn-accent"; open.textContent="Open Book"; open.addEventListener("click", function(){ state.selectedBookId=b.id; getChaptersForBook(b.id).then(function(rows){ state.chapters=rows; renderBooks(); renderChapters(); }); }); acts.appendChild(open);
+        if (state.confirmDeleteBookId===b.id) {
+          var yes=document.createElement("button"); yes.type="button"; yes.className="btn btn-danger"; yes.textContent="Yes, Delete Book"; yes.addEventListener("click", function(){
+            getChaptersForBook(b.id).then(function(rows){ var ps=rows.map(function(ch){ return deleteRow("chapters", ch.id); }); return Promise.all(ps); }).then(function(){ return deleteRow("books", b.id); }).then(function(){ state.confirmDeleteBookId=null; state.selectedBookId=null; return loadAll(); }).then(function(){ renderBooks(); setStatus("Book deleted."); });
+          }); acts.appendChild(yes);
+          var keep=document.createElement("button"); keep.type="button"; keep.className="btn"; keep.textContent="Keep It"; keep.addEventListener("click", function(){ state.confirmDeleteBookId=null; renderBooks(); }); acts.appendChild(keep);
+        } else {
+          var del=document.createElement("button"); del.type="button"; del.className="btn"; del.textContent="Delete"; del.addEventListener("click", function(){ state.confirmDeleteBookId=b.id; renderBooks(); }); acts.appendChild(del);
+        }
+        li.appendChild(acts); list.appendChild(li);
+      });
+      if (state.selectedBookId) {
+        var book=null; for(var i=0;i<state.books.length;i++) if(state.books[i].id===state.selectedBookId) book=state.books[i];
+        if (book) els["open-book-title"].textContent=book.title;
+        var n=state.chapters.length+1;
+        var names=["One","Two","Three","Four","Five","Six","Seven","Eight","Nine","Ten"];
+        els["next-chapter-btn"].textContent="+ Write Chapter "+(names[n-1]||n);
+      }
+    }
+    function renderChapters() {
+      var list=els["chapters-list"]; list.innerHTML="";
+      els["chapters-empty"].classList.toggle("hidden", state.chapters.length!==0);
+      els["contents-card"].classList.toggle("hidden", state.chapters.length===0);
+      var cl=els["contents-list"]; cl.innerHTML="";
+      state.chapters.forEach(function(ch, idx){
+        var num=idx+1;
+        // Contents row
+        var liC=document.createElement("li");
+        var row=document.createElement("button"); row.type="button"; row.className="contents-row";
+        var a=document.createElement("span"); a.className="writing"; a.style.fontSize="1.125rem"; a.textContent="Chapter "+num+" \u2014 "+(ch.title||("Chapter "+num));
+        var dots=document.createElement("span"); dots.className="contents-dots";
+        var pg=document.createElement("span"); pg.textContent=String(num);
+        row.appendChild(a); row.appendChild(dots); row.appendChild(pg);
+        row.addEventListener("click", function(){ openChapter(ch, num); });
+        liC.appendChild(row); cl.appendChild(liC);
+        // Chapter card
+        var li=document.createElement("li"); li.className="card";
+        var h=document.createElement("p"); h.className="writing"; h.style.cssText="font-size:1.25rem;font-weight:600;margin:0;"; h.textContent="Chapter "+num+" \u2014 "+(ch.title||("Chapter "+num)); li.appendChild(h);
+        var meta=document.createElement("p"); meta.style.cssText="margin:.25rem 0 0;font-size:1rem;color:var(--dim);"; meta.textContent=wordCount(ch.body||"")+" words \u00B7 "+formatDate(ch.updatedAt||ch.createdAt||Date.now()); li.appendChild(meta);
+        var acts=document.createElement("div"); acts.className="card-actions";
+        var openB=document.createElement("button"); openB.type="button"; openB.className="btn btn-accent"; openB.textContent="Open to Write"; openB.addEventListener("click", function(){ openChapter(ch, num); }); acts.appendChild(openB);
+        var readB=document.createElement("button"); readB.type="button"; readB.className="btn"; readB.textContent="Read"; readB.addEventListener("click", function(){ openRead({title: ch.title||("Chapter "+num), body: ch.body||""}); }); acts.appendChild(readB);
+        if (state.confirmDeleteChapterId===ch.id) {
+          var yes=document.createElement("button"); yes.type="button"; yes.className="btn btn-danger"; yes.textContent="Yes, Delete"; yes.addEventListener("click", function(){ deleteRow("chapters", ch.id).then(function(){ state.confirmDeleteChapterId=null; return getChaptersForBook(state.selectedBookId); }).then(function(rows){ state.chapters=rows; renderChapters(); renderBooks(); }); }); acts.appendChild(yes);
+          var keep=document.createElement("button"); keep.type="button"; keep.className="btn"; keep.textContent="Keep It"; keep.addEventListener("click", function(){ state.confirmDeleteChapterId=null; renderChapters(); }); acts.appendChild(keep);
+        } else {
+          var del=document.createElement("button"); del.type="button"; del.className="btn"; del.textContent="Delete"; del.addEventListener("click", function(){ state.confirmDeleteChapterId=ch.id; renderChapters(); }); acts.appendChild(del);
+        }
+        li.appendChild(acts); list.appendChild(li);
+      });
+    }
+    function openChapter(ch, num) {
+      var book=null; for(var i=0;i<state.books.length;i++) if(state.books[i].id===state.selectedBookId) book=state.books[i];
+      stopListening(); stopReading();
+      state.target={kind:"chapter", bookId: state.selectedBookId, chapterId: ch.id, bookTitle: book?book.title:"", chapterNumber: num};
+      state.currentId=null; state.title=ch.title||""; state.body=ch.body||""; state.folder=""; celebrated=milestoneFor(wordCount(state.body)); pendingAudio=null; state.voiceReady=false;
+      checkHasAudio("chapter", ch.id);
+      renderChoices(); showView("write");
+    }
+    function startNewChapter() {
+      var book=null; for(var i=0;i<state.books.length;i++) if(state.books[i].id===state.selectedBookId) book=state.books[i];
+      var num=state.chapters.length+1;
+      stopListening(); stopReading();
+      state.target={kind:"chapter", bookId: state.selectedBookId, chapterId: null, bookTitle: book?book.title:"", chapterNumber: num};
+      state.currentId=null; state.title=""; state.body=""; state.folder=""; celebrated=0; pendingAudio=null; state.voiceReady=false; state.hasAudio=false;
+      renderChoices(); showView("write"); setStatus("Chapter "+num+" — tap Talk and say your words.");
+    }
+
+    // --- Clipboard / Word doc / Send --------------------------------------------------------------
+    function copyText(text, msg) {
+      function fallback(){ var ta=document.createElement("textarea"); ta.value=text; document.body.appendChild(ta); ta.select(); try{ document.execCommand("copy"); setStatus(msg||"Copied."); }catch(e){ setStatus("Copy did not work here — press and hold the words to copy them."); } document.body.removeChild(ta); }
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(function(){ setStatus(msg||"Copied."); }, fallback); else fallback();
+    }
+    function downloadWordDoc() {
+      var title=state.title||"Untitled piece";
+      var bodyHtml=escapeText(state.body||"").replace(/\n/g, "<br>");
+      var html='<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><title>'+escapeHtml(title)+'</title></head><body style="font-family:Georgia,serif;">'
+        + (state.target.kind==="chapter" ? '<p style="text-align:center;font-size:14pt;">'+escapeHtml(state.target.bookTitle||"")+'</p>' : '')
+        + '<h1 style="text-align:center;">'+escapeHtml(title)+'</h1><p style="text-align:center;font-style:italic;">by Pastor Brian Howell</p><div style="font-size:14pt;line-height:1.6;">'+bodyHtml+'</div></body></html>';
+      var blob=new Blob(["\ufeff"+html], {type:"application/msword"});
+      var url=URL.createObjectURL(blob); var a=document.createElement("a"); a.href=url; a.download=(title.replace(/[^\w\- ]+/g,"").trim()||"Voice Pen")+".doc"; document.body.appendChild(a); a.click(); document.body.removeChild(a); setTimeout(function(){ URL.revokeObjectURL(url); },2000);
+      setStatus("Your Word document is downloading — look in your Downloads.");
+    }
+
+    // --- Read aloud -------------------------------------------------------------------------------------
+    function stopReading() {
+      if (window.speechSynthesis) try{ window.speechSynthesis.cancel(); }catch(e){}
+      state.speaking=false; els["read-btn"].textContent="\uD83D\uDD0A Read to Me";
+    }
+    function readAloud() {
+      if (state.speaking) { stopReading(); return; }
+      if (!("speechSynthesis" in window)) { setStatus("This browser cannot read aloud. Your words are still safe on the page."); return; }
+      var text=((state.title? state.title+". ":"")+(state.body||"")).trim();
+      if (!text) { setStatus("Nothing to read yet — talk or type some words first."); return; }
+      var wasListening=wantListening;
+      if (wasListening) { resumeListeningAfterRead=true; stopListening(); } else resumeListeningAfterRead=false;
+      var u=new SpeechSynthesisUtterance(text); u.rate=0.95;
+      u.onend=function(){ state.speaking=false; els["read-btn"].textContent="\uD83D\uDD0A Read to Me"; if(resumeListeningAfterRead){ resumeListeningAfterRead=false; startListening(); } };
+      u.onerror=function(){ state.speaking=false; els["read-btn"].textContent="\uD83D\uDD0A Read to Me"; };
+      state.speaking=true; els["read-btn"].textContent="\u23F9 Stop Reading";
+      window.speechSynthesis.speak(u);
+    }
+
+    // --- Voice commands ------------------------------------------------------------------------------------
+    function handleCommand(norm) {
+      if (norm==="save this") { setCommandNotice("Saving\u2026"); saveCurrent(false); return true; }
+      if (norm==="save that line") { saveGoldenLine(); return true; }
+      if (norm==="new piece") { newPiece(); return true; }
+      if (norm==="read it back") { readAloud(); return true; }
+      if (norm==="stop reading") { stopReading(); setCommandNotice("Reading stopped."); return true; }
+      if (norm==="stop") { stopListening(); setCommandNotice("Listening stopped."); return true; }
+      if (norm==="make it cursive") { script="cursive"; store("voice-pen-script", script); renderChoices(); updateSheet(); setCommandNotice("Cursive it is."); return true; }
+      if (norm==="make it print") { script="print"; store("voice-pen-script", script); renderChoices(); updateSheet(); setCommandNotice("Print it is."); return true; }
+      if (norm==="make my word document" || norm==="make my word doc" || norm==="make a word document") { downloadWordDoc(); return true; }
+      if (norm==="no folder" || norm==="put it in no folder") { setFolder(""); return true; }
+      var m=norm.match(/^put it in ([a-z]+)$/);
+      if (m && FOLDER_BY_WORD[m[1]]) { setFolder(FOLDER_BY_WORD[m[1]]); return true; }
+      var m2=norm.match(/^put this in ([a-z]+)$/);
+      if (m2 && FOLDER_BY_WORD[m2[1]]) { setFolder(FOLDER_BY_WORD[m2[1]]); return true; }
+      return false;
+    }
+    function newPiece() {
+      stopListening(); stopReading();
+      state.target={kind:"piece"}; state.currentId=null; state.title=""; state.body=""; state.folder=""; celebrated=0; pendingAudio=null; state.voiceReady=false; state.hasAudio=false; interimText="";
+      renderChoices(); showView("write"); setStatus(""); setCommandNotice("A fresh page is ready — tap Talk and just talk.");
+    }
+
+    // --- Speech recognition ----------------------------------------------------------------------------------
+    function getRecognitionCtor() { return window.SpeechRecognition || window.webkitSpeechRecognition || null; }
+    function stopListening() {
+      wantListening=false;
+      if (restartTimer) { clearTimeout(restartTimer); restartTimer=null; }
+      if (watchdogTimer) { clearTimeout(watchdogTimer); watchdogTimer=null; }
+      if (recognition) { try{ recognition.onresult=null; recognition.onend=null; recognition.onerror=null; recognition.stop(); }catch(e){} recognition=null; }
+      recognitionLive=false; starting=false; state.listening=false; interimText="";
+      els["talk-btn"].classList.remove("listening"); els["talk-btn"].setAttribute("aria-pressed","false");
+      els["talk-icon-mic"].classList.remove("hidden"); els["talk-icon-stop"].classList.add("hidden"); els["talk-pulse"].classList.add("hidden");
+      els["talk-label"].textContent="Talk";
+      if (!state.speaking) setTalkHint("Tap Talk and just talk — the pen listens to your voice itself and writes your words on the page.");
+      updateSheet();
+    }
+    function scheduleRestart() {
+      if (!wantListening) return;
+      if (restartTimer) clearTimeout(restartTimer);
+      restartTimer=setTimeout(function(){ if(wantListening) startRecognition(); }, 350);
+    }
+    function startRecognition() {
+      var Ctor=getRecognitionCtor();
+      if (!Ctor) { setSpeechError("This browser does not have talking-to-text built in. Chrome on a phone, tablet, or computer does. You can still type on the page below — tap \u201CType your words instead.\u201D"); stopListening(); return; }
+      if (recognitionLive || starting) return;
+      starting=true;
+      var rec=new Ctor(); recognition=rec;
+      rec.continuous=true; rec.interimResults=true; try{ rec.lang="en-US"; }catch(e){}
+      dictationBase=state.body||""; heardSpeech=false;
+      rec.onresult=function(ev){
+        heardAny=true;
+        var finalText=""; var interim="";
+        for (var i=ev.resultIndex;i<ev.results.length;i++) {
+          var r=ev.results[i];
+          if (r.isFinal) finalText+=r[0].transcript;
+          else interim+=r[0].transcript;
+        }
+        if (finalText) {
+          heardSpeech=true;
+          var raw=finalText.trim();
+          var norm=normalizeVoiceCommand(raw);
+          if (handleCommand(norm)) { dictationBase=state.body||""; interimText=""; updateSheet(); return; }
+          // scratch that as whole utterance or trailing phrase
+          var afterScratch=applyScratchThat((dictationBase? dictationBase+" ":"")+raw);
+          // Detect if scratch applied by checking raw ends with scratch that
+          if (/\bscratch that\b[.!?]?\s*$/i.test(raw)) {
+            var baseOnly=applyScratchThat(dictationBase+" scratch that");
+            // If raw is only scratch that, just remove last sentence from base
+            if (normalizeVoiceCommand(raw)==="scratch that") { state.body=removeLastSentence(dictationBase); }
+            else {
+              var spokenPart=raw.replace(/\bscratch that\b[.!?]?\s*$/i,"").trim();
+              var withPart = spokenPart ? appendSpoken(dictationBase, processSpoken(spokenPart)) : dictationBase;
+              state.body=removeLastSentence(withPart);
+            }
+            dictationBase=state.body; interimText=""; markWet(""); triggerPen(); updateSheet(); return;
+          }
+          var processed=processSpoken(raw);
+          var before=state.body;
+          state.body=appendSpoken(dictationBase, processed);
+          dictationBase=state.body;
+          var added=state.body.slice(before.length).trim() || processed;
+          markWet(added); triggerPen();
+        }
+        interimText=interim;
+        updateSheet();
+      };
+      rec.onerror=function(ev){
+        starting=false;
+        if (ev.error==="not-allowed" || ev.error==="service-not-allowed") {
+          wantListening=false;
+          diagnoseMicrophone().then(function(d){ setSpeechError(micProblemText(d)); });
+          stopListening(); return;
+        }
+        if (ev.error==="aborted") return;
+        // no-speech / audio-capture / network: keep trying while user wants listening
+        if (wantListening) scheduleRestart();
+      };
+      rec.onend=function(){ recognitionLive=false; starting=false; recognition=null; if (wantListening) scheduleRestart(); updateTalkUI(); };
+      try { rec.start(); recognitionLive=true; state.listening=true; } catch(e){ starting=false; if(wantListening) scheduleRestart(); }
+      starting=false; updateTalkUI();
+      // Watchdog: if nothing heard in 12s and still supposed to listen, restart quietly
+      if (watchdogTimer) clearTimeout(watchdogTimer);
+      watchdogTimer=setTimeout(function(){ if(wantListening && !heardAny){ try{ if(recognition) recognition.stop(); }catch(e){} scheduleRestart(); } }, 12000);
+    }
+    function processSpoken(raw) {
+      var t=applySpokenPunctuation(raw);
+      if (fixPin) t=fixPinToPen(t);
+      return t;
+    }
+    function updateTalkUI() {
+      var on=wantListening;
+      els["talk-btn"].classList.toggle("listening", on);
+      els["talk-btn"].setAttribute("aria-pressed", on?"true":"false");
+      els["talk-icon-mic"].classList.toggle("hidden", on);
+      els["talk-icon-stop"].classList.toggle("hidden", !on);
+      els["talk-pulse"].classList.toggle("hidden", !on);
+      els["talk-label"].textContent=on?"Listening\u2026 tap to stop":"Talk";
+      if (on) setTalkHint("Listening\u2026 just talk. Pause whenever you need to think — the pen stays listening until you tap the button again.");
+    }
+    function startListening() {
+      if (wantListening) return;
+      setSpeechError("");
+      if (!getRecognitionCtor()) { setSpeechError("This browser does not have talking-to-text built in. Chrome on a phone, tablet, or computer does. You can still type on the page below."); return; }
+      state.micChecking=true;
+      diagnoseMicrophone().then(function(d){
+        state.micChecking=false;
+        if (d.kind!=="ready") { setSpeechError(micProblemText(d)); return; }
+        wantListening=true; heardAny=false; updateTalkUI(); startRecognition();
+      });
+    }
+
+    // --- Recording your voice ----------------------------------------------------------------------------------
+    function toggleRecording() {
+      if (state.recording) { stopRecording(); return; }
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder==="undefined") {
+        setStatus("Recording your voice is not available in this browser, so there is nothing to record with here. Your written words still save as usual — nothing is faked.");
+        return;
+      }
+      diagnoseMicrophone().then(function(d){
+        if (d.kind!=="ready") { setSpeechError(micProblemText(d)); return; }
+        return navigator.mediaDevices.getUserMedia({audio:true}).then(function(stream){
+          recordStream=stream; recordChunks=[];
+          try { recorder=new MediaRecorder(stream); } catch(e){ setStatus("Recording could not start in this browser. Your words are safe — writing and saving still work."); stream.getTracks().forEach(function(t){t.stop();}); return; }
+          recorder.ondataavailable=function(ev){ if(ev.data && ev.data.size) recordChunks.push(ev.data); };
+          recorder.onstop=function(){
+            if (recordStream) recordStream.getTracks().forEach(function(t){t.stop();});
+            recordStream=null; state.recording=false; els["record-btn"].textContent="\u25CF Record Your Voice";
+            if (recordChunks.length) {
+              pendingAudio=new Blob(recordChunks, {type: recorder.mimeType||"audio/webm"});
+              state.voiceReady=true;
+              if(audioObjectUrl) URL.revokeObjectURL(audioObjectUrl);
+              audioObjectUrl=URL.createObjectURL(pendingAudio); els["audio-player"].src=audioObjectUrl; state.hasAudio=true;
+              setStatus("Your voice is recorded. Tap Save and it will be kept with this page on this device.");
+            }
+            updateSheet();
+          };
+          recorder.start(); state.recording=true; els["record-btn"].textContent="\u23F9 Stop Recording"; updateSheet();
+          setStatus("Recording\u2026 tap Stop Recording when you finish, then tap Save.");
+        });
+      }).catch(function(){ setStatus("Recording could not reach the microphone. Your words are still safe on the page."); });
+    }
+    function stopRecording(){ if(recorder && state.recording){ try{ recorder.stop(); }catch(e){ state.recording=false; } } }
+
+    // --- Wiring ----------------------------------------------------------------------------------
+    els["piece-title"].addEventListener("input", function(){ state.title=els["piece-title"].value; els["print-piece-title"].textContent=state.title||"Untitled piece"; els["titlepage-title"].textContent=state.title||"Untitled piece"; });
+    els["body-editor"].addEventListener("input", function(){ state.body=els["body-editor"].value; triggerPen(); updateSheet(); });
+    els["body-editor"].addEventListener("focus", function(){ fieldFocused=true; });
+    els["body-editor"].addEventListener("blur", function(){ fieldFocused=false; });
+    els["fix-pin-chip"].addEventListener("click", function(){ fixPin=!fixPin; store("voice-pen-fix-pin", fixPin?"on":"off"); renderChoices(); });
+    els["talk-btn"].addEventListener("click", function(){ if(wantListening) stopListening(); else startListening(); });
+    els["try-talk-again"].addEventListener("click", function(){ setSpeechError(""); startListening(); });
+    els["check-mic"].addEventListener("click", function(){
+      setSpeechError(""); els["check-mic"].textContent="Checking\u2026";
+      diagnoseMicrophone().then(function(d){
+        els["check-mic"].textContent="Check the Microphone";
+        if (d.kind==="ready") setStatus("Good news — the microphone is ready. Tap Talk and just talk.");
+        else setSpeechError(micProblemText(d));
+      });
+    });
+    els["type-instead"].addEventListener("click", function(){ els["body-editor"].focus(); els["body-editor"].scrollIntoView({behavior:"smooth", block:"center"}); });
+    els["scratch-btn"].addEventListener("click", function(){ state.body=removeLastSentence(state.body||""); dictationBase=state.body; updateSheet(); setCommandNotice("Last sentence scratched off."); });
+    els["save-line-btn"].addEventListener("click", saveGoldenLine);
+    els["close-keyboard-btn"].addEventListener("click", function(){ els["body-editor"].blur(); if(document.activeElement) document.activeElement.blur(); });
+    els["save-btn"].addEventListener("click", function(){ saveCurrent(false); });
+    els["record-btn"].addEventListener("click", toggleRecording);
+    els["read-btn"].addEventListener("click", readAloud);
+    els["title-page-btn"].addEventListener("click", function(){ updateSheet(); showView("titlepage"); });
+    els["titlepage-back"].addEventListener("click", function(){ showView("write"); });
+    els["send-btn"].addEventListener("click", function(){
+      var title=state.title||"Untitled piece"; var text=title+"\n\n"+(state.body||"");
+      if (navigator.share) { navigator.share({title:title, text:text}).catch(function(){}); }
+      else { var a=document.createElement("a"); a.href="mailto:?subject="+encodeURIComponent(title)+"&body="+encodeURIComponent(text); a.click(); }
+    });
+    els["doc-btn"].addEventListener("click", downloadWordDoc);
+    els["copy-btn"].addEventListener("click", function(){ copyText(state.body||"", "Words copied."); });
+    els["fix-words-btn"].addEventListener("click", function(){ els["body-editor"].focus(); els["body-editor"].setSelectionRange(els["body-editor"].value.length, els["body-editor"].value.length); });
+    els["new-piece-btn"].addEventListener("click", newPiece);
+    els["tab-write"].addEventListener("click", function(){ showView("write"); });
+    els["tab-pieces"].addEventListener("click", function(){ loadAll().then(function(){ showView("pieces"); }); });
+    els["tab-book"].addEventListener("click", function(){ loadAll().then(function(){ showView("book"); }); });
+    els["tab-golden"].addEventListener("click", function(){ loadAll().then(function(){ showView("golden"); }); });
+    els["pieces-new"].addEventListener("click", newPiece);
+    els["read-back"].addEventListener("click", function(){ showView("pieces"); });
+    els["read-prev"].addEventListener("click", function(){ if(state.readPage>0){ state.readPage--; state.turnBack=true; renderRead(); } });
+    els["read-next"].addEventListener("click", function(){ state.readPage++; state.turnBack=false; renderRead(); });
+    els["read-open-write"].addEventListener("click", function(){ if(state.readingPiece && state.readingPiece.id) openPiece(state.readingPiece); else showView("write"); });
+    els["back-to-book"].addEventListener("click", function(){ if(state.target.bookId) state.selectedBookId=state.target.bookId; getChaptersForBook(state.selectedBookId).then(function(rows){ state.chapters=rows; showView("book"); }); });
+    els["start-book-btn"].addEventListener("click", function(){
+      var t=(els["new-book-title"].value||"").trim(); if(!t){ setStatus("Give your book a name first."); return; }
+      addRow("books", {title:t, createdAt:Date.now()}).then(function(id){ els["new-book-title"].value=""; state.selectedBookId=id; state.chapters=[]; return loadAll(); }).then(function(){ renderBooks(); setStatus("Your book is started — write it one chapter at a time."); });
+    });
+    els["all-books-btn"].addEventListener("click", function(){ state.selectedBookId=null; renderBooks(); });
+    els["next-chapter-btn"].addEventListener("click", startNewChapter);
+
+    // --- GitHub Pages note (plain words, no settings confusion) -------------------
+    // This file is the whole app: save it as index.html on any plain
+    // HTTPS web host (for example GitHub Pages) and it stands alone.
+
+    // --- Start ----------------------------------------------------------------------------------
+    els["pen-anim"].innerHTML=penSvg(currentPen(),92,126);
+    els["pen-anim"].className="pen-resting";
+    renderChoices();
+    loadAll().then(function(){ updateSheet(); showView("write"); });
+    </script>
+  </body>
+</html>
